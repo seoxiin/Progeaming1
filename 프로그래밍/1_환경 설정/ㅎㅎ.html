@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>스타라이트 아지트 - 캐릭터 수집 & 교감 RPG</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; user-select: none; }
+  body { background: #161822; color: #f0f2f8; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  #app { width: 920px; height: 640px; background: #202434; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #323850; }
+  
+  header { background: #181b28; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2e344d; }
+  .title { font-size: 18px; font-weight: 800; color: #ffd166; letter-spacing: -0.5px; }
+  .resources { display: flex; gap: 20px; font-size: 15px; font-weight: 700; }
+  .res-item { background: #262b3f; padding: 6px 14px; border-radius: 20px; display: flex; align-items: center; gap: 6px; }
+
+  main { flex: 1; display: flex; overflow: hidden; }
+  
+  .lounge { flex: 1.4; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: radial-gradient(circle at center, #2b314a 0%, #202434 100%); position: relative; border-right: 1px solid #2e344d; }
+  .stage-badge { align-self: flex-start; background: #3b4262; padding: 5px 12px; border-radius: 8px; font-size: 13px; color: #a5b4fc; }
+  
+  .char-display { text-align: center; cursor: pointer; transition: transform 0.1s; position: relative; }
+  .char-display:active { transform: scale(0.95); }
+  .char-avatar { font-size: 110px; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.4)); margin-bottom: 10px; transition: transform 0.2s; }
+  .char-display:hover .char-avatar { transform: translateY(-5px); }
+  .char-name { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+  .char-role { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+  
+  .affinity-bar { width: 220px; height: 10px; background: #161822; border-radius: 5px; overflow: hidden; margin: 0 auto 6px; }
+  .affinity-fill { height: 100%; background: linear-gradient(90deg, #ff758c, #ff7eb3); width: 0%; transition: width 0.3s; }
+  .affinity-text { font-size: 12px; color: #ff9ebb; font-weight: 600; }
+
+  .speech-bubble { background: #ffffff; color: #1e293b; padding: 14px 20px; border-radius: 16px; font-size: 14px; font-weight: 600; max-width: 380px; text-align: center; box-shadow: 0 6px 15px rgba(0,0,0,0.25); position: relative; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+  
+  .interact-btns { display: flex; gap: 10px; width: 100%; justify-content: center; }
+  button { cursor: pointer; border: none; border-radius: 10px; font-weight: 700; transition: all 0.15s; }
+  button:active { transform: scale(0.96); }
+  .btn-act { background: #3b4262; color: #fff; padding: 12px 16px; font-size: 13px; flex: 1; max-width: 130px; }
+  .btn-act:hover { background: #4c557d; }
+  .btn-gift { background: #ec4899; color: #fff; }
+  .btn-gift:hover { background: #db2777; }
+
+  .side-panel { flex: 1; display: flex; flex-direction: column; background: #1c202e; }
+  .tabs { display: flex; border-bottom: 1px solid #2e344d; }
+  .tab { flex: 1; padding: 14px; background: transparent; color: #94a3b8; border-radius: 0; font-size: 14px; }
+  .tab.active { background: #262b3f; color: #ffd166; border-bottom: 2px solid #ffd166; }
+  
+  .tab-content { flex: 1; padding: 20px; overflow-y: auto; display: none; flex-direction: column; gap: 12px; }
+  .tab-content.active { display: flex; }
+
+  .char-card { background: #262b3f; padding: 12px; border-radius: 12px; display: flex; align-items: center; gap: 12px; cursor: pointer; border: 2px solid transparent; margin-bottom: 8px; }
+  .char-card.selected { border-color: #ffd166; background: #2e354f; }
+  .card-icon { font-size: 32px; }
+  .card-info { flex: 1; }
+  .card-title { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; }
+  .card-skill { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+  .gacha-box { text-align: center; padding: 30px 10px; background: #262b3f; border-radius: 14px; margin-top: 10px; }
+  .btn-gacha { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; padding: 14px 28px; font-size: 16px; margin-top: 16px; width: 80%; }
+  .btn-gacha:hover { filter: brightness(1.1); }
+
+  .enemy-box { background: #262b3f; padding: 16px; border-radius: 12px; text-align: center; }
+  .enemy-icon { font-size: 54px; margin: 6px 0; }
+  .hp-bar { width: 100%; height: 14px; background: #161822; border-radius: 7px; overflow: hidden; margin-top: 8px; }
+  .hp-fill { height: 100%; background: #ef4444; width: 100%; transition: width 0.2s; }
+  .skill-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  .btn-skill { background: #334155; color: #fff; padding: 10px 14px; text-align: left; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .btn-skill:hover:not(:disabled) { background: #475569; }
+  .btn-skill:disabled { opacity: 0.45; cursor: not-allowed; }
+  .battle-log { background: #161822; padding: 10px; border-radius: 8px; font-size: 12px; color: #cbd5e1; height: 85px; overflow-y: auto; line-height: 1.5; }
+
+  .float-txt { position: absolute; font-weight: 800; font-size: 15px; pointer-events: none; animation: floatUp 0.9s ease-out forwards; }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-45px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="title">✨ 스타라이트 아지트</div>
+    <div class="resources">
+      <div class="res-item">💎 <span id="gem-count">120</span></div>
+      <div class="res-item">🎁 <span id="gift-count">3</span></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="lounge" id="lounge-area">
+      <div class="stage-badge" id="lounge-status">아지트 휴식 중 • 캐릭터를 클릭해 교감하세요</div>
+      
+      <div class="speech-bubble" id="speech-bubble">"오늘도 아지트에 와줬구나! 같이 이야기할까?"</div>
+
+      <div class="char-display" id="char-click-area" onclick="interact('pet', event)">
+        <div class="char-avatar" id="main-avatar">🦊</div>
+        <div class="char-name" id="main-name">루나</div>
+        <div class="char-role" id="main-role">불꽃의 정령사 • 친밀도 Lv.1</div>
+        <div class="affinity-bar"><div class="affinity-fill" id="affinity-fill"></div></div>
+        <div class="affinity-text" id="affinity-text">친밀도 0 / 100 (스킬 위력 +0%)</div>
+      </div>
+
+      <div class="interact-btns">
+        <button class="btn-act" onclick="interact('pet', event)">✋ 쓰다듬기</button>
+        <button class="btn-act" onclick="interact('talk', event)">💬 대화하기</button>
+        <button class="btn-act btn-gift" onclick="interact('gift', event)">🎁 선물주기 (1개)</button>
+      </div>
+    </section>
+
+    <section class="side-panel">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('roster', this)">동료 목록</button>
+        <button class="tab" onclick="switchTab('gacha', this)">동료 영입</button>
+        <button class="tab" onclick="switchTab('battle', this)">스테이지 출격</button>
+      </div>
+
+      <div id="tab-roster" class="tab-content active">
+        <div style="font-size:13px; color:#94a3b8; margin-bottom:4px;">아지트에 배치할 캐릭터를 좌클릭하세요.</div>
+        <div id="roster-list"></div>
+      </div>
+
+      <div id="tab-gacha" class="tab-content">
+        <div class="gacha-box">
+          <div style="font-size:48px; margin-bottom:10px;">🔮</div>
+          <div style="font-size:17px; font-weight:700;">새로운 인연 소환</div>
+          <div style="font-size:13px; color:#94a3b8; margin-top:6px;">캐릭터와 교감해 모은 보석으로<br>고유 스킬을 가진 동료를 영입하세요!</div>
+          <button class="btn-gacha" onclick="pullGacha()">💎 100 보석으로 소환</button>
+          <div id="gacha-result" style="margin-top:16px; font-size:14px; font-weight:700; color:#ffd166;"></div>
+        </div>
+      </div>
+
+      <div id="tab-battle" class="tab-content">
+        <div class="enemy-box">
+          <div style="font-size:13px; color:#fbbf24; font-weight:700;" id="stage-title">STAGE 1</div>
+          <div class="enemy-icon" id="enemy-icon">👾</div>
+          <div style="font-size:15px; font-weight:700;" id="enemy-name">그림자 슬라임</div>
+          <div class="hp-bar"><div class="hp-fill" id="enemy-hp-fill"></div></div>
+          <div style="font-size:12px; margin-top:4px; color:#94a3b8;" id="enemy-hp-text">HP 100 / 100</div>
+        </div>
+
+        <div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between;">
+          <span>보유 동료 스킬 (친밀도가 높을수록 강해집니다)</span>
+          <span id="ap-text" style="color:#38bdf8; font-weight:700;">행동력: 3 / 3</span>
+        </div>
+        <div class="skill-list" id="skill-list"></div>
+        <div class="battle-log" id="battle-log">스테이지에 진입했습니다. 동료의 스킬을 클릭해 공격하세요!</div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  const CHAR_POOL = [
+    {
+      id: 'luna', name: '루나', icon: '🦊', role: '불꽃의 정령사',
+      skillName: '여우불 폭격', skillDesc: '적에게 화염 피해를 입힙니다.', basePower: 35, apCost: 1,
+      lines: {
+        pet: ['꼬리는 만지면 간지러워!', '헤헤, 기분 좋아졌어. 보석 줄게!', '조금 더 쓰다듬어 줄래?'],
+        talk: ['불꽃 마법은 마음이 따뜻해야 강해진대.', '다음 스테이지도 내가 앞장설게!', '너랑 이야기하는 시간이 제일 즐거워.'],
+        gift: ['와아! 내가 제일 좋아하는 거잖아! 고마워!']
+      }
+    },
+    {
+      id: 'aria', name: '아리아', icon: '🦉', role: '별빛 현자',
+      skillName: '성운의 붕괴', skillDesc: '강력한 마법 피해 + 행동력 1 회복', basePower: 55, apCost: 2,
+      lines: {
+        pet: ['흐음... 나쁘지 않은 손길이군요.', '머리가 흐트러지지만... 특별히 허락하죠.'],
+        talk: ['별의 궤적을 보니 오늘 운세가 아주 좋군요.', '지식은 나눌수록 커지는 법입니다.'],
+        gift: ['이런 귀한 선물을... 제 연구에 큰 도움이 되겠군요!']
+      }
+    },
+    {
+      id: 'kuro', name: '쿠로', icon: '🐺', role: '그림자 암살자',
+      skillName: '월광 일섬', skillDesc: '치명적인 급소 베기 공격을 가합니다.', basePower: 45, apCost: 1,
+      lines: {
+        pet: ['...경계심을 풀게 만드는 녀석이군.', '흥, 딱히 싫다는 건 아니다.'],
+        talk: ['내 검은 오직 너를 지키기 위해 존재한다.', '어둠 속에서도 네 기척은 바로 알 수 있어.'],
+        gift: ['...고맙다. 이 은혜는 전장에서 갚지.']
+      }
+    },
+    {
+      id: 'mimi', name: '미미', icon: '🐰', role: '행운의 연금술사',
+      skillName: '황금 물약 투척', skillDesc: '피해를 주고 보석 25개를 즉시 획득!', basePower: 25, apCost: 1,
+      lines: {
+        pet: ['깡총! 아이디어가 번쩍 떠올랐어!', '쓰다듬어 주니까 행운이 샘솟아!'],
+        talk: ['방금 만든 물약, 한 번 마셔볼래? 부작용은 없어!', '보석이 필요하면 언제든 나한테 맡겨!'],
+        gift: ['최고의 재료야! 답례로 보석을 챙겨줄게!']
+      }
+    },
+    {
+      id: 'leon', name: '레온', icon: '🦁', role: '태양의 수호기사',
+      skillName: '태양의 심판', skillDesc: '거대한 빛의 검으로 적을 분쇄합니다.', basePower: 80, apCost: 2,
+      lines: {
+        pet: ['하하하! 기운이 넘치는군!', '든든한 동료가 곁에 있어 마음이 놓인다.'],
+        talk: ['어떤 시련이 와도 내가 방패가 되어주겠다!', '훈련도 좋지만 이렇게 쉬는 것도 중요하지.'],
+        gift: ['훌륭한 선물이군! 기사단의 명예를 걸고 보답하마!']
+      }
+    }
+  ];
+
+  let state = {
+    gems: 120,
+    gifts: 3,
+    selectedCharId: 'luna',
+    owned: {
+      luna: { level: 1, exp: 0 }
+    },
+    stage: 1,
+    enemyMaxHp: 100,
+    enemyHp: 100,
+    ap: 3,
+    maxAp: 3
+  };
+
+  const ENEMIES = [
+    { name: '그림자 슬라임', icon: '👾' },
+    { name: '고대 골렘', icon: '🗿' },
+    { name: '심연의 드래곤', icon: '🐉' },
+    { name: '혼돈의 마왕', icon: '👿' }
+  ];
+
+  function renderAll() {
+    document.getElementById('gem-count').innerText = state.gems;
+    document.getElementById('gift-count').innerText = state.gifts;
+
+    const char = CHAR_POOL.find(c => c.id === state.selectedCharId);
+    const ownedData = state.owned[char.id];
+    const bonusPct = (ownedData.level - 1) * 20;
+
+    document.getElementById('main-avatar').innerText = char.icon;
+    document.getElementById('main-name').innerText = char.name;
+    document.getElementById('main-role').innerText = `${char.role} • 친밀도 Lv.${ownedData.level}`;
+    document.getElementById('affinity-fill').style.width = `${ownedData.exp}%`;
+    document.getElementById('affinity-text').innerText = `친밀도 ${ownedData.exp} / 100 (스킬 위력 +${bonusPct}%)`;
+
+    renderRoster();
+    renderBattle();
+  }
+
+  function renderRoster() {
+    const list = document.getElementById('roster-list');
+    list.innerHTML = '';
+    Object.keys(state.owned).forEach(id => {
+      const char = CHAR_POOL.find(c => c.id === id);
+      const data = state.owned[id];
+      const div = document.createElement('div');
+      div.className = `char-card ${id === state.selectedCharId ? 'selected' : ''}`;
+      div.onclick = () => {
+        state.selectedCharId = id;
+        const randomTalk = char.lines.talk[Math.floor(Math.random() * char.lines.talk.length)];
+        setSpeech(`"${randomTalk}"`);
+        renderAll();
+      };
+      div.innerHTML = `
+        <div class="card-icon">${char.icon}</div>
+        <div class="card-info">
+          <div class="card-title">
+            <span>${char.name} <small style="color:#ff9ebb;">Lv.${data.level}</small></span>
+            <span style="font-size:12px; color:#ffd166;">${char.skillName}</span>
+          </div>
+          <div class="card-skill">${char.skillDesc}</div>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function renderBattle() {
+    const enemy = ENEMIES[(state.stage - 1) % ENEMIES.length];
+    document.getElementById('stage-title').innerText = `STAGE ${state.stage}`;
+    document.getElementById('enemy-icon').innerText = enemy.icon;
+    document.getElementById('enemy-name').innerText = enemy.name;
+    document.getElementById('enemy-hp-fill').style.width = `${Math.max(0, (state.enemyHp / state.enemyMaxHp) * 100)}%`;
+    document.getElementById('enemy-hp-text').innerText = `HP ${state.enemyHp} / ${state.enemyMaxHp}`;
+    document.getElementById('ap-text').innerText = `행동력: ${state.ap} / ${state.maxAp}`;
+
+    const skillList = document.getElementById('skill-list');
+    skillList.innerHTML = '';
+    Object.keys(state.owned).forEach(id => {
+      const char = CHAR_POOL.find(c => c.id === id);
+      const data = state.owned[id];
+      const power = Math.round(char.basePower * (1 + (data.level - 1) * 0.2));
+      const btn = document.createElement('button');
+      btn.className = 'btn-skill';
+      btn.disabled = state.ap < char.apCost;
+      btn.onclick = () => useSkill(char, power);
+      btn.innerHTML = `
+        <span>${char.icon} <b>${char.name}</b> - ${char.skillName} (위력 ${power})</span>
+        <span style="color:#38bdf8;">⚡${char.apCost}</span>
+      `;
+      skillList.appendChild(btn);
+    });
+
+    const endBtn = document.createElement('button');
+    endBtn.className = 'btn-skill';
+    endBtn.style.background = '#1e293b';
+    endBtn.style.justifyContent = 'center';
+    endBtn.innerText = '🔄 행동력 회복 (턴 넘기기)';
+    endBtn.onclick = () => {
+      state.ap = state.maxAp;
+      addLog('휴식을 취해 행동력을 모두 회복했습니다!');
+      renderBattle();
+    };
+    skillList.appendChild(endBtn);
+  }
+
+  function interact(type, event) {
+    const char = CHAR_POOL.find(c => c.id === state.selectedCharId);
+    const data = state.owned[char.id];
+    let gemGain = 0;
+    let expGain = 0;
+
+    if (type === 'pet') {
+      gemGain = 8 + data.level * 2;
+      expGain = 15;
+    } else if (type === 'talk') {
+      gemGain = 12 + data.level * 3;
+      expGain = 20;
+    } else if (type === 'gift') {
+      if (state.gifts <= 0) {
+        setSpeech('"선물이 부족해! 스테이지를 클리어하면 선물을 얻을 수 있어."');
+        return;
+      }
+      state.gifts -= 1;
+      gemGain = 30;
+      expGain = 50;
+    }
+
+    state.gems += gemGain;
+    data.exp += expGain;
+    if (data.exp >= 100) {
+      data.level += 1;
+      data.exp -= 100;
+      spawnFloatingText(event, `💖 친밀도 LEVEL UP! (Lv.${data.level})`, '#ff7eb3');
+    } else {
+      spawnFloatingText(event, `+${gemGain}💎  +${expGain}❤️`, '#ffd166');
+    }
+
+    const lines = char.lines[type];
+    const randomLine = lines[Math.floor(Math.random() * lines.length)];
+    setSpeech(`"${randomLine}"`);
+    renderAll();
+  }
+
+  function setSpeech(text) {
+    document.getElementById('speech-bubble').innerText = text;
+  }
+
+  function spawnFloatingText(event, text, color) {
+    const lounge = document.getElementById('lounge-area');
+    const el = document.createElement('div');
+    el.className = 'float-txt';
+    el.innerText = text;
+    el.style.color = color;
+    const rect = lounge.getBoundingClientRect();
+    const x = event ? event.clientX - rect.left - 30 : 180;
+    const y = event ? event.clientY - rect.top - 20 : 200;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    lounge.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  function pullGacha() {
+    if (state.gems < 100) {
+      document.getElementById('gacha-result').innerText = '보석이 부족합니다! 아지트에서 캐릭터와 교감해 보세요.';
+      return;
+    }
+    state.gems -= 100;
+    const picked = CHAR_POOL[Math.floor(Math.random() * CHAR_POOL.length)];
+
+    if (state.owned[picked.id]) {
+      state.owned[picked.id].level += 1;
+      document.getElementById('gacha-result').innerText = `✨ ${picked.icon} ${picked.name} 중복 영입! 친밀도 레벨이 상승했습니다!`;
+    } else {
+      state.owned[picked.id] = { level: 1, exp: 0 };
+      state.selectedCharId = picked.id;
+      setSpeech(`"안녕! 오늘부터 아지트에서 함께하게 된 ${picked.name}야!"`);
+      document.getElementById('gacha-result').innerText = `🎉 새로운 동료 ${picked.icon} ${picked.name} 합류!`;
+    }
+    renderAll();
+  }
+
+  function useSkill(char, power) {
+    if (state.ap < char.apCost) return;
+    state.ap -= char.apCost;
+    state.enemyHp -= power;
+    addLog(`${char.icon} ${char.name}의 [${char.skillName}]! 적에게 ${power}의 피해!`);
+
+    if (char.id === 'aria') {
+      state.ap = Math.min(state.maxAp, state.ap + 1);
+      addLog(`✨ 아리아의 지혜로 행동력이 1 회복되었습니다!`);
+    } else if (char.id === 'mimi') {
+      state.gems += 25;
+      addLog(`💰 미미의 연금술로 보석 25개를 획득했습니다!`);
+    }
+
+    if (state.enemyHp <= 0) {
+      const rewardGems = 50 + state.stage * 15;
+      state.gems += rewardGems;
+      state.gifts += 1;
+      addLog(`🏆 STAGE ${state.stage} 클리어! 보상: 💎${rewardGems}, 🎁선물 1개 획득!`);
+      state.stage += 1;
+      state.enemyMaxHp = Math.round(100 * Math.pow(1.35, state.stage - 1));
+      state.enemyHp = state.enemyMaxHp;
+      state.ap = state.maxAp;
+    }
+    renderAll();
+  }
+
+  function addLog(msg) {
+    const log = document.getElementById('battle-log');
+    log.innerHTML = `<div>• ${msg}</div>` + log.innerHTML;
+  }
+
+  function switchTab(tabName, btnEl) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btnEl.classList.add('active');
+    document.getElementById(`tab-${tabName}`).classList.add('active');
+  }
+
+  renderAll();
+</script>
+</body>
+</html>

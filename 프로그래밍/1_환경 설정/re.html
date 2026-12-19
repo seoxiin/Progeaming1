@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ASTRA ARCHIVE : 별빛 학원 전술 & 교감 RPG</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Malgun Gothic', sans-serif; user-select: none; }
+  body { background: #070b14; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  #app { width: 1060px; height: 700px; background: #111827; border-radius: 18px; box-shadow: 0 25px 60px rgba(0,0,0,0.85); overflow: hidden; border: 1px solid #26334d; position: relative; display: flex; flex-direction: column; }
+  button { cursor: pointer; border: none; border-radius: 10px; font-weight: 700; transition: all 0.15s; }
+  button:active:not(:disabled) { transform: scale(0.96); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #curtain { position: absolute; inset: 0; background: #0284c7; z-index: 200; pointer-events: none; transform: translateX(-105%); transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: 900; letter-spacing: 6px; color: #fff; }
+  #curtain.in { transform: translateX(0); }
+  #curtain.out { transform: translateX(105%); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  @keyframes popIn { 0% { transform: scale(0.4); opacity: 0; } 80% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes fadeUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-35px); } }
+  #screen-title { position: absolute; inset: 0; background: radial-gradient(circle at 50% 35%, #1d4ed8 0%, #0f172a 60%, #070b14 100%); z-index: 150; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; cursor: pointer; }
+  .t-sub { font-size: 13px; letter-spacing: 6px; color: #38bdf8; font-weight: 800; margin-bottom: 10px; }
+  .t-main { font-size: 56px; font-weight: 900; color: #fff; text-shadow: 0 10px 30px rgba(56,189,248,0.5); }
+  .t-touch { margin-top: 65px; font-size: 17px; font-weight: 800; letter-spacing: 3px; animation: pulse 1.5s infinite; background: rgba(255,255,255,0.1); padding: 12px 38px; border-radius: 30px; border: 1px solid rgba(255,255,255,0.25); }
+  header { background: #0b101d; padding: 11px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1f2b42; z-index: 10; }
+  .brand { font-size: 16px; font-weight: 900; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
+  .brand span { background: #0284c7; color: #fff; font-size: 10px; padding: 2px 7px; border-radius: 4px; }
+  .res-bar { display: flex; gap: 10px; font-size: 12px; font-weight: 700; }
+  .res-pill { background: #162033; border: 1px solid #283754; padding: 5px 12px; border-radius: 20px; display: flex; align-items: center; gap: 5px; }
+  .viewport { flex: 1; position: relative; overflow: hidden; }
+  .screen { position: absolute; inset: 0; padding: 20px 26px; display: none; flex-direction: column; overflow-y: auto; }
+  .screen.active { display: flex; }
+  nav { background: #0b101d; border-top: 1px solid #1f2b42; padding: 9px 18px; display: flex; gap: 8px; justify-content: center; z-index: 10; }
+  .nav-btn { flex: 1; max-width: 145px; padding: 10px 6px; background: #162033; color: #94a3b8; font-size: 12px; border: 1px solid #26344f; position: relative; }
+  .nav-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .nav-btn.deploy { background: #f59e0b; color: #0f172a; font-weight: 900; border: none; }
+  .dot { position: absolute; top: 5px; right: 7px; width: 8px; height: 8px; background: #ef4444; border-radius: 50%; display: none; }
+  .lobby-grid { flex: 1; display: flex; gap: 20px; }
+  .lobby-left { flex: 1.25; background: radial-gradient(circle at center, #1c2c4d 0%, #0f172a 100%); border-radius: 16px; border: 1px solid #26344f; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; position: relative; }
+  .char-stage { text-align: center; cursor: pointer; animation: floatY 3.2s ease-in-out infinite; }
+  .char-stage:active { transform: scale(0.95); }
+  .bond-box { width: 320px; background: #0b101d; padding: 10px 14px; border-radius: 12px; border: 1px solid #26344f; }
+  .bar-bg { width: 100%; height: 8px; background: #1e293b; border-radius: 4px; overflow: hidden; }
+  .bar-pink { height: 100%; background: linear-gradient(90deg, #ec4899, #f472b6); transition: width 0.3s; }
+  .act-row { display: flex; gap: 8px; width: 100%; }
+  .btn-act { flex: 1; padding: 11px; background: #22304d; color: #f8fafc; font-size: 12px; border: 1px solid #334770; }
+  .btn-gift { background: #be185d; border-color: #f472b6; }
+  .lobby-right { flex: 1.1; display: flex; flex-direction: column; gap: 12px; }
+  .momo-app { flex: 1; background: #f8fafc; color: #0f172a; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #cbd5e1; }
+  .momo-top { background: #fb7185; color: #fff; padding: 10px 16px; font-weight: 800; font-size: 13px; display: flex; justify-content: space-between; }
+  .momo-chat { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #f1f5f9; }
+  .bubble-char { align-self: flex-start; background: #fff; padding: 10px 14px; border-radius: 14px; border-top-left-radius: 2px; font-size: 13px; max-width: 85%; box-shadow: 0 2px 6px rgba(0,0,0,0.08); line-height: 1.4; }
+  .bubble-me { align-self: flex-end; background: #0284c7; color: #fff; padding: 9px 14px; border-radius: 14px; border-top-right-radius: 2px; font-size: 13px; max-width: 80%; }
+  .momo-choices { padding: 10px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 6px; }
+  .btn-choice { background: #e0f2fe; color: #0369a1; padding: 8px 12px; font-size: 12px; text-align: left; border: 1px solid #bae6fd; }
+  .btn-choice:hover { background: #bae6fd; }
+  .char-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .c-card { background: #162033; border: 2px solid #26344f; border-radius: 14px; padding: 12px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .c-card:hover { border-color: #38bdf8; }
+  .c-card.in-squad { border-color: #10b981; }
+  .detail-wrap { flex: 1; display: flex; gap: 24px; background: #162033; border: 1px solid #26344f; border-radius: 16px; padding: 22px; margin-top: 10px; }
+  .detail-left { flex: 0.9; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #1e3a5f 0%, #0f172a 100%); border-radius: 14px; padding: 16px; text-align: center; }
+  .detail-right { flex: 1.4; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+  .skill-box { background: #0f172a; border: 1px solid #26344f; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .gacha-tabs { display: flex; gap: 10px; margin-bottom: 14px; }
+  .g-tab { padding: 10px 20px; background: #162033; color: #94a3b8; border: 1px solid #26344f; font-size: 13px; }
+  .g-tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .banner-box { flex: 1; background: radial-gradient(circle at center, #1e3a8a 0%, #0f172a 100%); border: 1px solid #38bdf8; border-radius: 16px; padding: 24px; display: flex; align-items: center; justify-content: space-between; }
+  #gacha-modal { position: absolute; inset: 0; background: rgba(7,11,20,0.95); z-index: 120; display: none; flex-direction: column; justify-content: center; align-items: center; padding: 24px; }
+  .pull-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 20px 0; max-width: 820px; width: 100%; }
+  .pull-card { background: #162033; border: 2px solid #38bdf8; border-radius: 12px; padding: 12px 8px; text-align: center; animation: popIn 0.35s ease-out backwards; }
+  .pull-card.ssr { border-color: #fbbf24; box-shadow: 0 0 20px rgba(251,191,36,0.4); }
+  .shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .shop-card { background: #162033; border: 1px solid #26344f; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; text-align: center; }
+  .mission-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .m-row { background: #162033; border: 1px solid #26344f; border-radius: 10px; padding: 11px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .stage-bar { display: flex; gap: 8px; margin-bottom: 10px; }
+  .st-btn { padding: 7px 14px; background: #162033; color: #94a3b8; border: 1px solid #26344f; font-size: 12px; }
+  .st-btn.active { background: #f59e0b; color: #0f172a; font-weight: 900; }
+  .battle-field { flex: 1; background: linear-gradient(180deg, #172554 0%, #0f172a 60%, #1e293b 100%); border: 1px solid #26344f; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+  .sprites-arena { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; background: rgba(0,0,0,0.25); border-radius: 12px; min-height: 155px; }
+  .ally-lineup { display: flex; gap: 8px; align-items: flex-end; }
+  .unit-sprite { text-align: center; transition: transform 0.2s; }
+  .unit-sprite.hit { animation: shake 0.3s; }
+  .ex-dock { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+  .ex-btn { background: #162033; border: 1px solid #38bdf8; color: #f8fafc; padding: 8px; border-radius: 10px; text-align: left; font-size: 11px; }
+  .ex-btn:disabled { border-color: #26344f; }
+  .bt-log { background: #070b14; border-radius: 8px; padding: 8px 12px; height: 68px; overflow-y: auto; font-size: 11px; color: #cbd5e1; line-height: 1.45; margin-top: 8px; }
+  #screen-result { position: absolute; inset: 0; background: rgba(7,11,20,0.92); z-index: 130; display: none; justify-content: center; align-items: center; }
+  .res-box { width: 460px; background: #162033; border: 2px solid #38bdf8; border-radius: 20px; padding: 28px; text-align: center; animation: popIn 0.3s; }
+  .float-txt { position: absolute; font-weight: 800; font-size: 13px; pointer-events: none; animation: fadeUp 0.9s forwards; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="curtain">ASTRA ARCHIVE</div>
+  <div id="screen-title" onclick="startGame()">
+    <div class="t-sub">TACTICAL & BOND SIMULATION</div>
+    <div class="t-main">ASTRA ARCHIVE</div>
+    <p style="color:#94a3b8; margin-top:10px; font-size:14px;">별빛 학원 도시의 지휘관이 되어 대원들과 교감하고 전장을 지휘하세요</p>
+    <div class="t-touch">CLICK TO START</div>
+  </div>
+
+  <header>
+    <div class="brand">✦ ASTRA ARCHIVE <span>COMMANDER</span></div>
+    <div class="res-bar">
+      <div class="res-pill">💠 성광석 <span id="r-gem">360</span></div>
+      <div class="res-pill">🪙 크레딧 <span id="r-gold">1,000</span></div>
+      <div class="res-pill">💎 강화석 <span id="r-stone">4</span></div>
+      <div class="res-pill">📘 전술서 <span id="r-book">2</span></div>
+      <div class="res-pill">🎁 선물 <span id="r-gift">1</span></div>
+    </div>
+  </header>
+
+  <div class="viewport">
+    <section id="screen-lobby" class="screen active">
+      <div class="lobby-grid">
+        <div class="lobby-left" id="lobby-left">
+          <div style="width:100%; display:flex; justify-content:space-between; font-size:12px; color:#94a3b8;">
+            <span>☕ 아스트라 라운지 • 당번 대원</span>
+            <span id="pat-info">교감 횟수: 3 / 3</span>
+          </div>
+          <div class="char-stage" onclick="interact('pat', event)">
+            <div id="duty-portrait"></div>
+            <div style="font-size:24px; font-weight:900; margin-top:4px;" id="duty-name">세라</div>
+            <div style="font-size:12px; color:#38bdf8; font-weight:700;" id="duty-role">홍련 자경단</div>
+          </div>
+          <div class="bond-box">
+            <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:#f472b6; margin-bottom:5px;">
+              <span id="duty-bond-lv">♥ 인연 등급 1</span>
+              <span id="duty-bond-exp">0 / 100</span>
+            </div>
+            <div class="bar-bg"><div class="bar-pink" id="duty-bond-bar" style="width:0%"></div></div>
+            <div style="font-size:11px; color:#94a3b8; margin-top:5px; text-align:center;" id="duty-bonus">인연 보너스: 공격·체력 +0%</div>
+          </div>
+          <div class="act-row">
+            <button class="btn-act" id="btn-pat" onclick="interact('pat', event)">✋ 쓰다듬기</button>
+            <button class="btn-act" onclick="interact('talk', event)">💬 대화하기</button>
+            <button class="btn-act btn-gift" onclick="interact('gift', event)">🎁 선물주기</button>
+          </div>
+        </div>
+        <div class="lobby-right">
+          <div class="momo-app">
+            <div class="momo-top">
+              <span id="momo-title">💬 AstraTalk</span>
+              <span id="momo-ep">인연 Lv.1</span>
+            </div>
+            <div class="momo-chat" id="momo-chat"></div>
+            <div class="momo-choices" id="momo-choices"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-roster" class="screen">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>📋 대원 명부 (클릭 시 상세·강화 / 출격 부대 최대 5명)</h2>
+        <span style="font-size:13px; color:#38bdf8; font-weight:800;" id="squad-count-txt">출격 편성: 2 / 5명</span>
+      </div>
+      <div class="char-grid" id="roster-grid"></div>
+    </section>
+
+    <section id="screen-detail" class="screen">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <button style="background:#334155; color:#fff; padding:8px 16px; font-size:12px;" onclick="switchScreen('roster')">← 명부로 돌아가기</button>
+        <div style="display:flex; gap:8px;">
+          <button style="background:#0284c7; color:#fff; padding:8px 14px; font-size:12px;" onclick="setDutyFromDetail()">☕ 라운지 당번 지정</button>
+          <button style="background:#10b981; color:#064e3b; padding:8px 14px; font-size:12px; font-weight:900;" id="btn-detail-squad" onclick="toggleSquadFromDetail()">출격 편성</button>
+        </div>
+      </div>
+      <div class="detail-wrap">
+        <div class="detail-left">
+          <div id="dt-portrait"></div>
+          <h2 style="font-size:26px; margin-top:8px;" id="dt-name">세라</h2>
+          <div style="font-size:12px; color:#38bdf8; font-weight:700; margin-top:2px;" id="dt-dept">홍련 자경단</div>
+          <div style="margin-top:12px; background:#0b101d; padding:10px 16px; border-radius:10px; width:100%; font-size:12px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>전투 레벨</span><b id="dt-lv" style="color:#fbbf24;">Lv.1</b></div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>공격력 / 체력</span><b id="dt-stat">ATK 42 / HP 250</b></div>
+            <div style="display:flex; justify-content:space-between;"><span>인연 등급</span><b id="dt-bond" style="color:#f472b6;">♥ Lv.1</b></div>
+          </div>
+          <button style="background:#f59e0b; color:#0f172a; padding:10px; width:100%; margin-top:10px; font-size:12px;" id="btn-lvup" onclick="levelUpHero()">📘 전술서 1개로 레벨업</button>
+        </div>
+        <div class="detail-right" id="dt-skills"></div>
+      </div>
+    </section>
+    <section id="screen-gacha" class="screen">
+      <div class="gacha-tabs">
+        <button class="g-tab active" id="gtab-pickup" onclick="setBanner('pickup')">🌟 픽업 영입 [발키리 & 세이렌]</button>
+        <button class="g-tab" id="gtab-normal" onclick="setBanner('normal')">🛰️ 상시 일반 영입</button>
+      </div>
+      <div class="banner-box">
+        <div style="flex:1;">
+          <span style="background:#f59e0b; color:#0f172a; padding:3px 10px; border-radius:6px; font-size:11px; font-weight:900;" id="bn-tag">PICK-UP RATE UP!</span>
+          <h2 style="font-size:28px; margin-top:8px;" id="bn-title">황금 기사단 & 심해 학술원</h2>
+          <p style="font-size:13px; color:#cbd5e1; margin-top:8px; line-height:1.5;" id="bn-desc"></p>
+          <div style="display:flex; gap:12px; margin-top:24px;">
+            <button style="background:#0284c7; color:#fff; padding:13px 24px; font-size:14px;" onclick="doGacha(1)">💠 120 성광석 (1회 영입)</button>
+            <button style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#0f172a; padding:13px 24px; font-size:14px; font-weight:900;" onclick="doGacha(10)">💠 1,200 성광석 (10회 영입)</button>
+          </div>
+        </div>
+        <div id="bn-preview" style="display:flex; gap:10px;"></div>
+      </div>
+    </section>
+
+    <section id="screen-shop" class="screen">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>🛒 학원 보급 상점</h2>
+        <span style="font-size:12px; color:#94a3b8;">작전과 미션에서 얻은 크레딧(🪙)으로 성장 재화를 구매하세요.</span>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+      <div id="shop-msg" style="text-align:center; margin-top:12px; font-size:13px; font-weight:800; color:#38bdf8;"></div>
+    </section>
+
+    <section id="screen-missions" class="screen">
+      <h2>🏆 지휘관 미션 및 업적</h2>
+      <div class="mission-list" id="mission-list"></div>
+    </section>
+
+    <section id="screen-battle" class="screen">
+      <div class="stage-bar" id="stage-selector"></div>
+      <div class="battle-field">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:14px; font-weight:900; color:#38bdf8;" id="bt-title">SECTOR 1-1</span>
+            <span style="font-size:12px; color:#fbbf24; font-weight:800;" id="bt-intent">적 예고: 일반 사격</span>
+          </div>
+          <div class="sprites-arena">
+            <div>
+              <div style="font-size:11px; color:#34d399; font-weight:800; margin-bottom:4px;" id="bt-ally-hp">아군 부대 HP</div>
+              <div class="bar-bg" style="width:220px; margin-bottom:8px;"><div id="bt-ally-bar" style="height:100%; background:#10b981; width:100%;"></div></div>
+              <div class="ally-lineup" id="bt-ally-sprites"></div>
+            </div>
+            <div style="font-size:22px; font-weight:900; color:#475569;">VS</div>
+            <div style="text-align:right;">
+              <div style="font-size:11px; color:#f87171; font-weight:800; margin-bottom:4px;" id="bt-enemy-hp">적군 HP</div>
+              <div class="bar-bg" style="width:220px; margin-bottom:8px; margin-left:auto;"><div id="bt-enemy-bar" style="height:100%; background:#ef4444; width:100%;"></div></div>
+              <div id="bt-enemy-sprite"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#0b101d; padding:7px 14px; border-radius:10px;">
+            <span style="font-weight:900; color:#38bdf8; font-size:13px;">⚡ 전술 코스트: <span id="bt-cost">4</span> / 10</span>
+            <button style="background:#334155; color:#fff; padding:6px 14px; font-size:12px;" onclick="endTurn()">턴 종료 (코스트 +3 / 적 행동)</button>
+          </div>
+          <div class="ex-dock" id="bt-ex-dock"></div>
+          <div class="bt-log" id="bt-log">작전에 돌입했습니다.</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="gacha-modal">
+      <h2 style="color:#fbbf24; letter-spacing:2px;">✦ RECRUITMENT RESULT ✦</h2>
+      <div class="pull-grid" id="pull-grid"></div>
+      <button style="background:#0284c7; color:#fff; padding:12px 36px; font-size:15px;" onclick="document.getElementById('gacha-modal').style.display='none'">확인</button>
+    </div>
+
+    <div id="screen-result">
+      <div class="res-box">
+        <div style="font-size:12px; color:#38bdf8; font-weight:800;" id="res-sub">OPERATION COMPLETE</div>
+        <h2 style="font-size:28px; margin-top:6px;" id="res-title">작전 승리!</h2>
+        <div style="font-size:48px; font-weight:900; color:#fbbf24; margin:10px 0;" id="res-rank">RANK S</div>
+        <p style="font-size:13px; color:#94a3b8;" id="res-desc"></p>
+        <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin:18px 0;" id="res-rewards"></div>
+        <div style="display:flex; gap:10px;">
+          <button style="flex:1; padding:12px; background:#334155; color:#fff;" onclick="closeResult('lobby')">라운지로 복귀</button>
+          <button style="flex:1; padding:12px; background:#0284c7; color:#fff;" id="btn-res-next" onclick="closeResult('next')">다음 구역 도전</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav>
+    <button class="nav-btn active" id="nav-lobby" onclick="switchScreen('lobby')">☕ 라운지</button>
+    <button class="nav-btn" id="nav-roster" onclick="switchScreen('roster')">📋 대원 명부</button>
+    <button class="nav-btn" id="nav-gacha" onclick="switchScreen('gacha')">🛰️ 대원 영입</button>
+    <button class="nav-btn" id="nav-shop" onclick="switchScreen('shop')">🛒 보급 상점</button>
+    <button class="nav-btn" id="nav-missions" onclick="switchScreen('missions')">🏆 미션<span class="dot" id="m-dot"></span></button>
+    <button class="nav-btn deploy" id="nav-battle" onclick="switchScreen('battle')">⚔️ 작전 출격</button>
+  </nav>
+</div>
+<script>
+  function getAvatarSVG(id, size = 110) {
+    const cfg = {
+      sera:     { hair: '#ef4444', eye: '#fbbf24', acc: '🦊', bg: '#7f1d1d', ear: 'fox' },
+      claire:   { hair: '#38bdf8', eye: '#1d4ed8', acc: '🛡️', bg: '#1e3a8a', ear: 'halo' },
+      nox:      { hair: '#a855f7', eye: '#f43f5e', acc: '🦉', bg: '#4c1d95', ear: 'wing' },
+      lyra:     { hair: '#f472b6', eye: '#06b6d4', acc: '🎵', bg: '#831843', ear: 'ribbon' },
+      valkyrie: { hair: '#fbbf24', eye: '#ef4444', acc: '👑', bg: '#78350f', ear: 'crown' },
+      siren:    { hair: '#2dd4bf', eye: '#3b82f6', acc: '🔱', bg: '#115e59', ear: 'fin' },
+      enemy1:   { hair: '#64748b', eye: '#ef4444', acc: '🛸', bg: '#1e293b', ear: 'mech' },
+      enemy2:   { hair: '#dc2626', eye: '#fbbf24', acc: '🤖', bg: '#450a0a', ear: 'mech' },
+      enemy3:   { hair: '#7c3aed', eye: '#38bdf8', acc: '👾', bg: '#2e1065', ear: 'mech' }
+    }[id] || { hair: '#94a3b8', eye: '#fff', acc: '✦', bg: '#1e293b', ear: 'none' };
+
+    return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" style="filter:drop-shadow(0 6px 12px rgba(0,0,0,0.45));">
+      <defs>
+        <linearGradient id="g_${id}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${cfg.hair}"/>
+          <stop offset="100%" stop-color="${cfg.bg}"/>
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="60" r="54" fill="${cfg.bg}" stroke="${cfg.hair}" stroke-width="3"/>
+      ${cfg.ear === 'fox' ? `<polygon points="24,42 36,12 50,36" fill="${cfg.hair}"/><polygon points="96,42 84,12 70,36" fill="${cfg.hair}"/>` : ''}
+      ${cfg.ear === 'halo' ? `<ellipse cx="60" cy="16" rx="24" ry="5" fill="none" stroke="#7dd3fc" stroke-width="3"/>` : ''}
+      ${cfg.ear === 'crown' ? `<polygon points="38,26 48,10 60,22 72,10 82,26" fill="#fde047"/>` : ''}
+      ${cfg.ear === 'mech' ? `<rect x="25" y="25" width="70" height="70" rx="14" fill="#334155" stroke="${cfg.eye}" stroke-width="4"/><circle cx="45" cy="58" r="8" fill="${cfg.eye}"/><circle cx="75" cy="58" r="8" fill="${cfg.eye}"/><rect x="42" y="76" width="36" height="6" rx="3" fill="${cfg.eye}"/>` : `
+        <path d="M26,65 Q26,22 60,22 Q94,22 94,65 L98,98 L22,98 Z" fill="url(#g_${id})"/>
+        <ellipse cx="60" cy="64" rx="25" ry="24" fill="#ffe4d6"/>
+        <path d="M34,56 Q48,38 60,52 Q72,38 86,56 Q84,30 60,30 Q36,30 34,56 Z" fill="${cfg.hair}"/>
+        <ellipse cx="49" cy="64" rx="4.5" ry="6" fill="${cfg.eye}"/>
+        <ellipse cx="71" cy="64" rx="4.5" ry="6" fill="${cfg.eye}"/>
+        <circle cx="47.5" cy="62" r="1.8" fill="#fff"/>
+        <circle cx="69.5" cy="62" r="1.8" fill="#fff"/>
+        <ellipse cx="42" cy="72" rx="4" ry="2" fill="#fda4af" opacity="0.7"/>
+        <ellipse cx="78" cy="72" rx="4" ry="2" fill="#fda4af" opacity="0.7"/>
+        <path d="M55,76 Q60,81 65,76" fill="none" stroke="#be123c" stroke-width="2.2" stroke-linecap="round"/>
+      `}
+      <text x="95" y="106" font-size="22" text-anchor="middle">${cfg.acc}</text>
+    </svg>`;
+  }
+
+  const HEROES = [
+    {
+      id: 'sera', name: '세라', rarity: 'SR', pickup: false, dept: '홍련 자경단 • 화염 딜러',
+      hp: 250, atk: 42,
+      skills: [
+        { name: 'EX: 여우불 일제사격', type: 'ex', cost: 3, base: 185, scale: 18, desc: '화염탄을 집중 발사해 단일 대상에 큰 피해를 입힙니다.' },
+        { name: '기본: 화약 장전', type: 'pas', base: 12, scale: 4, desc: '전투 공격력이 영구적으로 상승합니다.' },
+        { name: '서브: 질풍 스텝', type: 'sub', base: 8, scale: 3, desc: '일반 사격 위력이 추가로 증가합니다.' }
+      ],
+      momo: [
+        { q: '지휘관, 오늘 순찰 구역에 수상한 드론이 나타났대. 같이 가줄래?', opts: [
+          { t: '당연하지, 내가 직접 지휘할게.', r: '역시 지휘관은 믿음직스럽다니까! 바로 출발하자!', exp: 18 },
+          { t: '조금 쉬었다가 가는 건 어때?', r: '으음, 지휘관이 그렇게 말한다면 잠깐만 차 한 잔 마실까.', exp: 12 }
+        ]},
+        { q: '최근 지휘관 덕분에 사격 명중률이 부쩍 올랐어. 비결이 뭘까?', opts: [
+          { t: '세라가 매일 성실히 훈련한 결과야.', r: '칭찬받으니까 괜히 부끄럽네... 더 열심히 할게!', exp: 22 },
+          { t: '내 전술 지시가 완벽해서 그렇지!', r: '하하, 자신감 넘치는 모습도 지휘관답네!', exp: 15 }
+        ]}
+      ]
+    },
+    {
+      id: 'claire', name: '클레어', rarity: 'SR', pickup: false, dept: '백은 학생회 • 방어/치유',
+      hp: 380, atk: 26,
+      skills: [
+        { name: 'EX: 아이기스 방벽', type: 'ex', cost: 3, base: 110, scale: 15, desc: '부대 체력을 회복하고 적의 필살기 충전을 즉시 차단합니다!' },
+        { name: '기본: 전술 방패술', type: 'pas', base: 45, scale: 14, desc: '최대 체력이 크게 증가합니다.' },
+        { name: '서브: 긴급 보급', type: 'sub', base: 10, scale: 4, desc: '회복 스킬 효율이 상승합니다.' }
+      ],
+      momo: [
+        { q: '지휘관님, 이번 달 보급품 예산 장부가 또 비어있습니다만...?', opts: [
+          { t: '미안! 지금 바로 같이 정리하자.', r: '휴... 솔직하게 말씀하시니 봐드리겠습니다. 자, 여기 앉으세요.', exp: 18 },
+          { t: '대원들을 위한 선물 비용이었어.', r: '그, 그런 이유였다면... 지출 항목으로 승인해 드리죠!', exp: 22 }
+        ]},
+        { q: '전장에서 제 방벽이 지휘관님께 도움이 되고 있나요?', opts: [
+          { t: '클레어 없이는 작전 성공도 없었어.', r: '과찬이십니다... 앞으로도 완벽히 수호하겠습니다!', exp: 20 },
+          { t: '다음엔 방벽 강도를 조금 더 높여보자.', r: '알겠습니다! 즉시 연산식을 수정해 두겠습니다.', exp: 14 }
+        ]}
+      ]
+    },
+    {
+      id: 'nox', name: '녹스', rarity: 'SR', pickup: false, dept: '심야 첩보부 • 저격/파쇄',
+      hp: 220, atk: 54,
+      skills: [
+        { name: 'EX: 월광 저격탄', type: 'ex', cost: 4, base: 235, scale: 22, desc: '적의 장갑과 방어 태세를 꿰뚫는 초정밀 저격을 가합니다.' },
+        { name: '기본: 약점 포착', type: 'pas', base: 16, scale: 5, desc: '공격력이 크게 상승합니다.' },
+        { name: '서브: 은신 호흡', type: 'sub', base: 10, scale: 3, desc: '치명타 피해 배율이 증가합니다.' }
+      ],
+      momo: [
+        { q: '옥상에서 야경을 보고 있었어. 지휘관도 바람 쐬러 올래?', opts: [
+          { t: '따뜻한 코코아 두 잔 챙겨서 갈게.', r: '...고마워. 지휘관이랑 둘이 있는 밤은 춥지 않네.', exp: 22 },
+          { t: '임무 대기 중이니 조심해.', r: '알고 있어. 경계는 늦추지 않을게.', exp: 13 }
+        ]}
+      ]
+    },
+    {
+      id: 'lyra', name: '라이라', rarity: 'SR', pickup: false, dept: '성운 음악원 • 코스트 지원',
+      hp: 270, atk: 34,
+      skills: [
+        { name: 'EX: 별빛의 선율', type: 'ex', cost: 2, base: 95, scale: 10, desc: '적에게 피해를 주고 즉시 전술 코스트를 2 회복합니다!' },
+        { name: '기본: 리듬 가속', type: 'pas', base: 10, scale: 3, desc: '공격력이 상승합니다.' },
+        { name: '서브: 화음 공명', type: 'sub', base: 25, scale: 8, desc: '최대 체력이 증가합니다.' }
+      ],
+      momo: [
+        { q: '지휘관님을 생각하며 새 악보를 써봤어요. 들어보실래요?', opts: [
+          { t: '정말 기대된다, 연주해 줄래?', r: '후훗, 지휘관님만을 위한 특별 연주회예요!', exp: 20 },
+          { t: '작전 승리 후에 축하곡으로 듣자!', r: '좋아요! 꼭 승리해서 돌아오셔야 해요!', exp: 16 }
+        ]}
+      ]
+    },
+    {
+      id: 'valkyrie', name: '발키리', rarity: 'SSR', pickup: true, dept: '황금 기사단 • 광역 섬멸',
+      hp: 310, atk: 62,
+      skills: [
+        { name: 'EX: 천공의 심판포', type: 'ex', cost: 5, base: 310, scale: 28, desc: '거대 레일건으로 전장을 초토화하는 압도적 일격을 가합니다.' },
+        { name: '기본: 기사단의 긍지', type: 'pas', base: 20, scale: 6, desc: '공격력이 대폭 상승합니다.' },
+        { name: '서브: 불굴의 갑주', type: 'sub', base: 40, scale: 12, desc: '최대 체력이 대폭 상승합니다.' }
+      ],
+      momo: [
+        { q: '하하! 지휘관, 오늘 나와 대련 한 판 어떻소?', opts: [
+          { t: '좋아, 전술 시뮬레이션으로 붙어보자!', r: '훌륭한 기백이오! 전력으로 상대해 주겠소!', exp: 22 },
+          { t: '오늘은 맛있는 식사로 체력을 보충하자.', r: '허허, 지휘관의 배려에 기사단도 감복했소!', exp: 18 }
+        ]}
+      ]
+    },
+    {
+      id: 'siren', name: '세이렌', rarity: 'SSR', pickup: true, dept: '심해 학술원 • 약화/폭딜',
+      hp: 260, atk: 58,
+      skills: [
+        { name: 'EX: 심연의 해일', type: 'ex', cost: 4, base: 260, scale: 24, desc: '거대한 수압 파동으로 적의 방어막을 부수고 큰 피해를 줍니다.' },
+        { name: '기본: 심해의 예지', type: 'pas', base: 18, scale: 5, desc: '공격력이 상승합니다.' },
+        { name: '서브: 물결의 가호', type: 'sub', base: 30, scale: 10, desc: '최대 체력이 증가합니다.' }
+      ],
+      momo: [
+        { q: '수조 속 물고기들처럼 지휘관도 평온해 보이네요.', opts: [
+          { t: '세이렌의 목소리를 들으니 마음이 편해져.', r: '어머... 그렇게 말씀해 주시니 바닷속보다 따뜻하네요.', exp: 22 },
+          { t: '다음 작전의 수중 데이터 분석을 부탁해.', r: '네, 완벽한 해도를 그려서 바칠게요.', exp: 15 }
+        ]}
+      ]
+    }
+  ];
+
+  const STAGES = [
+    { id: 0, code: '1-1', name: '자율 방위 드론', sprite: 'enemy1', hp: 340, atk: 36, gimmick: 'normal', gem: 150, gold: 500, stone: 2, book: 1 },
+    { id: 1, code: '1-2', name: '중장갑 보행 병기', sprite: 'enemy2', hp: 520, atk: 48, gimmick: 'shield', gem: 200, gold: 700, stone: 3, book: 2 },
+    { id: 2, code: '1-3', name: '코어 수호자 오메가', sprite: 'enemy3', hp: 780, atk: 64, gimmick: 'charge', gem: 300, gold: 1000, stone: 4, book: 2 },
+    { id: 3, code: '2-1', name: '심연의 기갑 사령관', sprite: 'enemy2', hp: 1080, atk: 80, gimmick: 'charge', gem: 400, gold: 1400, stone: 5, book: 3 }
+  ];
+  let state = {
+    gems: 360,
+    gold: 1000,
+    stones: 4,
+    books: 2,
+    gifts: 1,
+    dutyId: 'sera',
+    detailId: 'sera',
+    banner: 'pickup',
+    patLeft: 3,
+    talkDone: false,
+    momoStep: { sera: 0, claire: 0, nox: 0, lyra: 0, valkyrie: 0, siren: 0 },
+    momoHistory: {},
+    owned: {
+      sera:   { lv: 1, bondLv: 1, bondExp: 0, limit: 0, skills: [1, 1, 1] },
+      claire: { lv: 1, bondLv: 1, bondExp: 0, limit: 0, skills: [1, 1, 1] }
+    },
+    squad: ['sera', 'claire'],
+    selectedStage: 0,
+    cleared: [],
+    stats: { interact: 0, wins: 0, shop: 0, skillUp: 0, pulls: 0, maxBond: 1 },
+    claimed: [],
+    battle: { enemyHp: 340, enemyMaxHp: 340, allyHp: 630, allyMaxHp: 630, cost: 4, charging: false, shield: false }
+  };
+
+  const SHOP_ITEMS = [
+    { id: 'stone1', icon: '💎', name: '전술 강화석 3개', desc: '대원의 스킬 레벨을 강화하는 핵심 재료', price: 450, give: () => state.stones += 3 },
+    { id: 'book2',  icon: '📘', name: '상급 전술 교본 2권', desc: '대원의 전투 레벨을 올려 기본 능력치 상승', price: 400, give: () => state.books += 2 },
+    { id: 'gift1',  icon: '🎁', name: '수제 디저트 선물', desc: '라운지에서 대원의 인연 포인트를 대폭 상승', price: 500, give: () => state.gifts += 1 },
+    { id: 'pack1',  icon: '📦', name: '지휘관 성장 패키지', desc: '강화석 5개 + 전술 교본 3권 일괄 보급', price: 1100, give: () => { state.stones += 5; state.books += 3; } },
+    { id: 'gift3',  icon: '🎀', name: '스페셜 선물 번들 (3개)', desc: '인연 등급 돌파를 위한 대용량 선물 세트', price: 1350, give: () => state.gifts += 3 },
+    { id: 'gem_st', icon: '💠', name: '특수 성광석 보급 (120개)', desc: '크레딧을 환전해 영입용 성광석 확보 (1회 한정)', price: 1500, once: true, give: () => state.gems += 120 }
+  ];
+
+  const MISSIONS = [
+    { id: 'm1', title: '라운지에서 대원과 3회 교감하기', check: () => state.stats.interact >= 3, prog: () => `${Math.min(3, state.stats.interact)}/3`, gem: 120, gold: 400, stone: 2 },
+    { id: 'm2', title: '대원 스킬 1회 강화하기', check: () => state.stats.skillUp >= 1, prog: () => `${Math.min(1, state.stats.skillUp)}/1`, gem: 120, gold: 400, stone: 2 },
+    { id: 'm3', title: '작전 1-1 구역 클리어', check: () => state.cleared.includes(0), prog: () => state.cleared.includes(0) ? '완료' : '진행중', gem: 150, gold: 500, stone: 2 },
+    { id: 'm4', title: '보급 상점에서 물품 2회 구매', check: () => state.stats.shop >= 2, prog: () => `${Math.min(2, state.stats.shop)}/2`, gem: 150, gold: 500, stone: 3 },
+    { id: 'm5', title: '대원 영입 1회 이상 실행', check: () => state.stats.pulls >= 1, prog: () => `${Math.min(1, state.stats.pulls)}/1`, gem: 180, gold: 600, stone: 3 },
+    { id: 'm6', title: '대원 인연 등급 2 달성', check: () => state.stats.maxBond >= 2, prog: () => `Lv.${state.stats.maxBond}/2`, gem: 240, gold: 800, stone: 4 },
+    { id: 'm7', title: '작전 1-3 보스 격파', check: () => state.cleared.includes(2), prog: () => state.cleared.includes(2) ? '완료' : '진행중', gem: 360, gold: 1200, stone: 5 }
+  ];
+
+  function switchScreen(name) {
+    const curtain = document.getElementById('curtain');
+    curtain.className = 'in';
+    setTimeout(() => {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      const nav = document.getElementById('nav-' + name);
+      if (nav) nav.classList.add('active');
+      if (name === 'battle') resetBattle();
+      renderAll();
+      curtain.className = 'out';
+      setTimeout(() => { curtain.className = ''; }, 240);
+    }, 220);
+  }
+
+  function startGame() {
+    document.getElementById('screen-title').style.display = 'none';
+    switchScreen('lobby');
+  }
+
+  function getHeroStats(id) {
+    const h = HEROES.find(x => x.id === id);
+    const o = state.owned[id];
+    const pasBonus = h.skills[1].type === 'pas' ? (o.skills[1] - 1) * h.skills[1].scale : 0;
+    const subHpBonus = h.skills[2].type === 'sub' && h.id !== 'sera' && h.id !== 'nox' ? (o.skills[2] - 1) * h.skills[2].scale : 0;
+    const mult = 1 + (o.lv - 1) * 0.06 + (o.bondLv - 1) * 0.05 + o.limit * 0.08;
+    const atk = Math.round((h.atk + pasBonus) * mult);
+    const hp = Math.round((h.hp + subHpBonus) * mult);
+    const exVal = Math.round((h.skills[0].base + (o.skills[0] - 1) * h.skills[0].scale) * (1 + (o.lv - 1) * 0.04));
+    return { atk, hp, exVal, multPct: Math.round((mult - 1) * 100) };
+  }
+
+  function getBondReq(lv) {
+    return 100 + (lv - 1) * 60 + Math.pow(lv - 1, 2) * 20;
+  }
+
+  function renderAll() {
+    document.getElementById('r-gem').innerText = state.gems.toLocaleString();
+    document.getElementById('r-gold').innerText = state.gold.toLocaleString();
+    document.getElementById('r-stone').innerText = state.stones;
+    document.getElementById('r-book').innerText = state.books;
+    document.getElementById('r-gift').innerText = state.gifts;
+
+    renderLobby();
+    renderRoster();
+    renderDetail();
+    renderGachaBanner();
+    renderShop();
+    renderMissions();
+    renderBattle();
+  }
+
+  function renderLobby() {
+    const h = HEROES.find(x => x.id === state.dutyId);
+    const o = state.owned[h.id];
+    const req = getBondReq(o.bondLv);
+
+    document.getElementById('pat-info').innerText = `교감 횟수: ${state.patLeft} / 3 (작전 승리 시 충전)`;
+    document.getElementById('btn-pat').disabled = state.patLeft <= 0;
+    document.getElementById('duty-portrait').innerHTML = getAvatarSVG(h.id, 130);
+    document.getElementById('duty-name').innerText = `${h.name} ${o.limit > 0 ? '★'.repeat(o.limit) : ''}`;
+    document.getElementById('duty-role').innerText = `${h.dept} • Lv.${o.lv}`;
+    document.getElementById('duty-bond-lv').innerText = `♥ 인연 등급 ${o.bondLv}`;
+    document.getElementById('duty-bond-exp').innerText = `${o.bondExp} / ${req}`;
+    document.getElementById('duty-bond-bar').style.width = `${Math.min(100, (o.bondExp / req) * 100)}%`;
+    document.getElementById('duty-bonus').innerText = `인연 보너스: 공격·체력 +${(o.bondLv - 1) * 5}% (다음 등급 필요: ${req})`;
+
+    document.getElementById('momo-title').innerText = `💬 AstraTalk • ${h.name}`;
+    document.getElementById('momo-ep').innerText = `인연 Lv.${o.bondLv}`;
+    if (!state.momoHistory[h.id]) {
+      state.momoHistory[h.id] = [{ sender: 'char', text: h.momo[0].q }];
+    }
+    const chatBox = document.getElementById('momo-chat');
+    chatBox.innerHTML = state.momoHistory[h.id].map(m =>
+      `<div class="${m.sender === 'char' ? 'bubble-char' : 'bubble-me'}">${m.text}</div>`
+    ).join('');
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    const choiceBox = document.getElementById('momo-choices');
+    const step = state.momoStep[h.id] || 0;
+    if (step < h.momo.length) {
+      choiceBox.innerHTML = h.momo[step].opts.map((opt, idx) =>
+        `<button class="btn-choice" onclick="replyMomo(${idx})">▶ ${opt.t}</button>`
+      ).join('');
+    } else {
+      choiceBox.innerHTML = `<div style="font-size:11px; color:#64748b; text-align:center;">오늘의 AstraTalk 에피소드를 모두 완료했습니다.</div>`;
+    }
+  }
+  function replyMomo(optIdx) {
+    const h = HEROES.find(x => x.id === state.dutyId);
+    const step = state.momoStep[h.id] || 0;
+    const ep = h.momo[step];
+    if (!ep) return;
+    const chosen = ep.opts[optIdx];
+    state.momoHistory[h.id].push({ sender: 'me', text: chosen.t });
+    state.momoHistory[h.id].push({ sender: 'char', text: chosen.r });
+    state.momoStep[h.id] = step + 1;
+    state.stats.interact += 1;
+    gainBond(h.id, chosen.exp, null);
+    renderAll();
+  }
+
+  function interact(type, ev) {
+    const h = HEROES.find(x => x.id === state.dutyId);
+    let exp = 0;
+    if (type === 'pat') {
+      if (state.patLeft <= 0) return;
+      state.patLeft -= 1;
+      exp = 20;
+    } else if (type === 'talk') {
+      if (state.talkDone) return alert('방금 대화를 나눴습니다. 작전을 클리어하면 다시 대화할 수 있습니다!');
+      state.talkDone = true;
+      exp = 16;
+    } else if (type === 'gift') {
+      if (state.gifts <= 0) return alert('선물이 부족합니다! 보급 상점에서 구매해 주세요.');
+      state.gifts -= 1;
+      exp = 65;
+    }
+    state.stats.interact += 1;
+    gainBond(h.id, exp, ev);
+    renderAll();
+  }
+
+  function gainBond(id, amount, ev) {
+    const o = state.owned[id];
+    o.bondExp += amount;
+    let req = getBondReq(o.bondLv);
+    let leveled = false;
+    while (o.bondExp >= req) {
+      o.bondExp -= req;
+      o.bondLv += 1;
+      req = getBondReq(o.bondLv);
+      leveled = true;
+      state.stats.maxBond = Math.max(state.stats.maxBond, o.bondLv);
+    }
+    const box = document.getElementById('lobby-left');
+    if (box) {
+      const el = document.createElement('div');
+      el.className = 'float-txt';
+      el.style.color = leveled ? '#f472b6' : '#38bdf8';
+      el.innerText = leveled ? `♥ 인연 등급 UP! (Lv.${o.bondLv})` : `+${amount} 인연 포인트`;
+      const rect = box.getBoundingClientRect();
+      el.style.left = `${(ev ? ev.clientX - rect.left : 220) - 40}px`;
+      el.style.top = `${(ev ? ev.clientY - rect.top : 240) - 20}px`;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+  }
+
+  function renderRoster() {
+    document.getElementById('squad-count-txt').innerText = `출격 편성: ${state.squad.length} / 5명`;
+    const grid = document.getElementById('roster-grid');
+    grid.innerHTML = '';
+    Object.keys(state.owned).forEach(id => {
+      const h = HEROES.find(x => x.id === id);
+      const o = state.owned[id];
+      const st = getHeroStats(id);
+      const inSq = state.squad.includes(id);
+      const card = document.createElement('div');
+      card.className = `c-card ${inSq ? 'in-squad' : ''}`;
+      card.onclick = () => { state.detailId = id; switchScreen('detail'); };
+      card.innerHTML = `
+        ${getAvatarSVG(id, 62)}
+        <div style="flex:1;">
+          <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14px;">
+            <span>${h.name} <small style="color:#fbbf24;">Lv.${o.lv}</small></span>
+            <span style="font-size:11px; color:${inSq ? '#34d399' : '#64748b'};">${inSq ? '● 편성됨' : '대기'}</span>
+          </div>
+          <div style="font-size:11px; color:#38bdf8; margin:2px 0;">${h.dept}</div>
+          <div style="font-size:11px; color:#94a3b8;">ATK ${st.atk} • HP ${st.hp} • ♥${o.bondLv}</div>
+        </div>`;
+      grid.appendChild(card);
+    });
+  }
+
+  function renderDetail() {
+    const id = state.detailId;
+    if (!state.owned[id]) return;
+    const h = HEROES.find(x => x.id === id);
+    const o = state.owned[id];
+    const st = getHeroStats(id);
+    const inSq = state.squad.includes(id);
+
+    document.getElementById('dt-portrait').innerHTML = getAvatarSVG(id, 130);
+    document.getElementById('dt-name').innerText = `${h.name} [${h.rarity}]`;
+    document.getElementById('dt-dept').innerText = h.dept;
+    document.getElementById('dt-lv').innerText = `Lv.${o.lv} (돌파 +${o.limit})`;
+    document.getElementById('dt-stat').innerText = `ATK ${st.atk} / HP ${st.hp}`;
+    document.getElementById('dt-bond').innerText = `♥ 인연 Lv.${o.bondLv}`;
+    document.getElementById('btn-detail-squad').innerText = inSq ? '✓ 출격 부대 해제' : '+ 출격 부대 편성 (최대 5인)';
+    document.getElementById('btn-lvup').disabled = state.books < 1;
+
+    const skBox = document.getElementById('dt-skills');
+    skBox.innerHTML = `<div style="font-size:14px; font-weight:800; color:#38bdf8;">⚡ 보유 스킬 및 강화 (강화할수록 필요 강화석 증가)</div>`;
+    h.skills.forEach((sk, idx) => {
+      const sLv = o.skills[idx];
+      const reqStone = sLv * 2;
+      const curVal = sk.base + (sLv - 1) * sk.scale;
+      const nextVal = sk.base + sLv * sk.scale;
+      const div = document.createElement('div');
+      div.className = 'skill-box';
+      div.innerHTML = `
+        <div style="flex:1; padding-right:12px;">
+          <div style="font-size:14px; font-weight:800; color:#fbbf24;">${sk.name} <span style="color:#38bdf8;">Lv.${sLv}</span> ${sk.cost ? `(COST ${sk.cost})` : ''}</div>
+          <div style="font-size:12px; color:#cbd5e1; margin-top:3px;">${sk.desc}</div>
+          <div style="font-size:11px; color:#34d399; margin-top:4px;">현재 수치: <b>${curVal}</b> → 강화 시: <b>${nextVal}</b></div>
+        </div>
+        <button style="background:#0284c7; color:#fff; padding:10px 14px; font-size:12px;" ${state.stones < reqStone ? 'disabled' : ''} onclick="upgradeSkill(${idx}, ${reqStone})">
+          💎 ${reqStone}개 강화
+        </button>`;
+      skBox.appendChild(div);
+    });
+  }
+
+  function levelUpHero() {
+    if (state.books < 1) return;
+    state.books -= 1;
+    state.owned[state.detailId].lv += 1;
+    renderAll();
+  }
+
+  function upgradeSkill(idx, cost) {
+    if (state.stones < cost) return;
+    state.stones -= cost;
+    state.owned[state.detailId].skills[idx] += 1;
+    state.stats.skillUp += 1;
+    renderAll();
+  }
+
+  function setDutyFromDetail() {
+    state.dutyId = state.detailId;
+    switchScreen('lobby');
+  }
+
+  function toggleSquadFromDetail() {
+    const id = state.detailId;
+    if (state.squad.includes(id)) {
+      if (state.squad.length <= 1) return alert('최소 1명은 편성되어야 합니다.');
+      state.squad = state.squad.filter(x => x !== id);
+    } else {
+      if (state.squad.length >= 5) return alert('출격 부대는 최대 5명까지 편성할 수 있습니다.');
+      state.squad.push(id);
+    }
+    renderAll();
+  }
+
+  function setBanner(type) {
+    state.banner = type;
+    document.getElementById('gtab-pickup').classList.toggle('active', type === 'pickup');
+    document.getElementById('gtab-normal').classList.toggle('active', type === 'normal');
+    renderGachaBanner();
+  }
+
+  function renderGachaBanner() {
+    const isPick = state.banner === 'pickup';
+    document.getElementById('bn-tag').innerText = isPick ? 'PICK-UP RATE UP (SSR 확률 2배!)' : 'STANDARD RECRUITMENT';
+    document.getElementById('bn-title').innerText = isPick ? '황금 기사단 [발키리] & 심해 [세이렌]' : '아스트라 학원 통상 대원 모집';
+    document.getElementById('bn-desc').innerText = isPick
+      ? '픽업 기간 한정으로 최상위 등급 [발키리]와 [세이렌]의 영입 확률이 대폭 상승합니다!'
+      : '모든 학원의 다양한 대원들을 균등한 확률로 영입할 수 있는 기본 모집입니다.';
+    document.getElementById('bn-preview').innerHTML = isPick
+      ? getAvatarSVG('valkyrie', 125) + getAvatarSVG('siren', 125)
+      : getAvatarSVG('nox', 110) + getAvatarSVG('lyra', 110);
+  }
+
+  function doGacha(times) {
+    const cost = times * 120;
+    if (state.gems < cost) return alert(`성광석이 부족합니다! (필요: ${cost} 성광석)`);
+    state.gems -= cost;
+    state.stats.pulls += times;
+
+    const grid = document.getElementById('pull-grid');
+    grid.innerHTML = '';
+
+    for (let i = 0; i < times; i++) {
+      let picked;
+      if (state.banner === 'pickup' && Math.random() < 0.35) {
+        const pickups = HEROES.filter(h => h.pickup);
+        picked = pickups[Math.floor(Math.random() * pickups.length)];
+      } else {
+        picked = HEROES[Math.floor(Math.random() * HEROES.length)];
+      }
+
+      let isNew = false;
+      if (!state.owned[picked.id]) {
+        state.owned[picked.id] = { lv: 1, bondLv: 1, bondExp: 0, limit: 0, skills: [1, 1, 1] };
+        isNew = true;
+        if (state.squad.length < 5) state.squad.push(picked.id);
+      } else {
+        state.owned[picked.id].limit += 1;
+        state.owned[picked.id].bondExp += 30;
+      }
+
+      const card = document.createElement('div');
+      card.className = `pull-card ${picked.rarity === 'SSR' ? 'ssr' : ''}`;
+      card.style.animationDelay = `${i * 0.06}s`;
+      card.innerHTML = `
+        <div style="font-size:10px; font-weight:900; color:${picked.rarity === 'SSR' ? '#fbbf24' : '#38bdf8'};">${picked.rarity} ${isNew ? 'NEW!' : '돌파+1'}</div>
+        <div style="margin:6px 0;">${getAvatarSVG(picked.id, 64)}</div>
+        <div style="font-size:13px; font-weight:800;">${picked.name}</div>`;
+      grid.appendChild(card);
+    }
+
+    document.getElementById('gacha-modal').style.display = 'flex';
+    renderAll();
+  }
+  function renderShop() {
+    const grid = document.getElementById('shop-grid');
+    grid.innerHTML = '';
+    SHOP_ITEMS.forEach(item => {
+      const soldOut = item.once && state.claimed.includes('shop_' + item.id);
+      const card = document.createElement('div');
+      card.className = 'shop-card';
+      card.innerHTML = `
+        <div>
+          <div style="font-size:38px;">${item.icon}</div>
+          <div style="font-size:14px; font-weight:800; margin-top:6px;">${item.name}</div>
+          <div style="font-size:11px; color:#94a3b8; margin-top:4px; line-height:1.4;">${item.desc}</div>
+        </div>
+        <button style="background:${soldOut ? '#334155' : '#f59e0b'}; color:${soldOut ? '#64748b' : '#0f172a'}; padding:9px; margin-top:12px; font-size:12px;" ${soldOut ? 'disabled' : ''} onclick="buyShop('${item.id}')">
+          ${soldOut ? '품절' : `🪙 ${item.price.toLocaleString()} 크레딧`}
+        </button>`;
+      grid.appendChild(card);
+    });
+  }
+
+  function buyShop(id) {
+    const item = SHOP_ITEMS.find(x => x.id === id);
+    if (!item || state.gold < item.price) {
+      document.getElementById('shop-msg').innerText = '크레딧이 부족합니다! 작전에 출격해 보상을 획득하세요.';
+      return;
+    }
+    state.gold -= item.price;
+    state.stats.shop += 1;
+    if (item.once) state.claimed.push('shop_' + item.id);
+    item.give();
+    document.getElementById('shop-msg').innerText = `✅ [${item.name}] 구매가 완료되었습니다!`;
+    renderAll();
+  }
+
+  function renderMissions() {
+    const list = document.getElementById('mission-list');
+    list.innerHTML = '';
+    let ready = false;
+    MISSIONS.forEach(m => {
+      const ok = m.check();
+      const done = state.claimed.includes(m.id);
+      if (ok && !done) ready = true;
+      const row = document.createElement('div');
+      row.className = 'm-row';
+      row.innerHTML = `
+        <div>
+          <div style="font-size:13px; font-weight:800;">${m.title}</div>
+          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">진행도: ${m.prog()} • 보상: 💠${m.gem} / 🪙${m.gold} / 💎${m.stone}</div>
+        </div>
+        <button style="background:${done ? '#334155' : '#f59e0b'}; color:${done ? '#64748b' : '#0f172a'}; padding:8px 14px; font-size:12px;" ${(!ok || done) ? 'disabled' : ''} onclick="claimMission('${m.id}')">
+          ${done ? '수령 완료' : (ok ? '보상 받기' : '미달성')}
+        </button>`;
+      list.appendChild(row);
+    });
+    document.getElementById('m-dot').style.display = ready ? 'block' : 'none';
+  }
+
+  function claimMission(id) {
+    const m = MISSIONS.find(x => x.id === id);
+    if (!m || !m.check() || state.claimed.includes(id)) return;
+    state.claimed.push(id);
+    state.gems += m.gem;
+    state.gold += m.gold;
+    state.stones += m.stone;
+    renderAll();
+  }
+
+  function resetBattle() {
+    const stg = STAGES[state.selectedStage];
+    let totalHp = 0;
+    state.squad.forEach(id => { totalHp += getHeroStats(id).hp; });
+    state.battle = {
+      enemyHp: stg.hp,
+      enemyMaxHp: stg.hp,
+      allyHp: totalHp,
+      allyMaxHp: totalHp,
+      cost: 4,
+      charging: false,
+      shield: stg.gimmick === 'shield'
+    };
+    document.getElementById('bt-log').innerHTML = `<div>• [SECTOR ${stg.code}] ${stg.name} 조우! ${stg.gimmick === 'shield' ? '(적 중장갑 방어막 가동 중 - 고화력/관통 스킬 유효!)' : ''}</div>`;
+  }
+
+  function renderBattle() {
+    const selBar = document.getElementById('stage-selector');
+    selBar.innerHTML = STAGES.map((s, idx) =>
+      `<button class="st-btn ${state.selectedStage === idx ? 'active' : ''}" onclick="selectStage(${idx})">SECTOR ${s.code} ${state.cleared.includes(idx) ? '★' : ''}</button>`
+    ).join('');
+
+    const stg = STAGES[state.selectedStage];
+    const b = state.battle;
+    document.getElementById('bt-title').innerText = `SECTOR ${stg.code} : ${stg.name} ${b.shield ? '🛡️[방어막 활성: 피해 50% 감소]' : ''}`;
+    document.getElementById('bt-intent').innerText = b.charging
+      ? `⚠️ 경고: 초고열 필살기 충전! (다음 턴 피해 ${Math.round(stg.atk * 2.2)} - 클레어 방벽으로 차단 가능!)`
+      : `적 행동 예고: 전술 포격 (예상 피해 ${stg.atk})`;
+
+    document.getElementById('bt-ally-hp').innerText = `아군 부대 (${state.squad.length}인) HP ${Math.max(0, b.allyHp)} / ${b.allyMaxHp}`;
+    document.getElementById('bt-ally-bar').style.width = `${Math.max(0, (b.allyHp / b.allyMaxHp) * 100)}%`;
+    document.getElementById('bt-enemy-hp').innerText = `적군 HP ${Math.max(0, b.enemyHp)} / ${b.enemyMaxHp}`;
+    document.getElementById('bt-enemy-bar').style.width = `${Math.max(0, (b.enemyHp / b.enemyMaxHp) * 100)}%`;
+    document.getElementById('bt-cost').innerText = b.cost;
+
+    document.getElementById('bt-ally-sprites').innerHTML = state.squad.map(id =>
+      `<div class="unit-sprite" id="sp_${id}">${getAvatarSVG(id, 62)}<div style="font-size:10px; font-weight:800;">${HEROES.find(h => h.id === id).name}</div></div>`
+    ).join('');
+    document.getElementById('bt-enemy-sprite').innerHTML = `<div class="unit-sprite" id="sp_enemy">${getAvatarSVG(stg.sprite, 88)}</div>`;
+
+    const dock = document.getElementById('bt-ex-dock');
+    dock.innerHTML = '';
+    state.squad.forEach(id => {
+      const h = HEROES.find(x => x.id === id);
+      const st = getHeroStats(id);
+      const sk = h.skills[0];
+      const btn = document.createElement('button');
+      btn.className = 'ex-btn';
+      btn.disabled = b.cost < sk.cost;
+      btn.onclick = () => useEx(h, st);
+      btn.innerHTML = `
+        <div style="display:flex; justify-content:space-between; font-weight:800; color:#38bdf8;">
+          <span>${h.name}</span><span>⚡${sk.cost}</span>
+        </div>
+        <div style="font-weight:800; color:#fbbf24; margin:2px 0;">${sk.name.replace('EX: ', '')}</div>
+        <div style="color:#94a3b8;">위력 ${st.exVal}</div>`;
+      dock.appendChild(btn);
+    });
+  }
+
+  function selectStage(idx) {
+    state.selectedStage = idx;
+    resetBattle();
+    renderBattle();
+  }
+
+  function useEx(h, st) {
+    const b = state.battle;
+    const sk = h.skills[0];
+    if (b.cost < sk.cost) return;
+    b.cost -= sk.cost;
+
+    let dmg = st.exVal;
+    if (b.shield) {
+      if (h.id === 'nox' || h.id === 'siren' || h.id === 'valkyrie') {
+        b.shield = false;
+        logBattle(`💥 [${h.name}]의 고관통 일격이 적의 중장갑 방어막을 파괴했습니다!`);
+      } else {
+        dmg = Math.round(dmg * 0.5);
+      }
+    }
+
+    b.enemyHp -= dmg;
+    animHit('sp_enemy');
+    logBattle(`✦ [${h.name}] ${sk.name} 발동! 적에게 ${dmg} 피해!`);
+
+    if (h.id === 'claire') {
+      const heal = 110 + (state.owned.claire.skills[2] - 1) * 12;
+      b.allyHp = Math.min(b.allyMaxHp, b.allyHp + heal);
+      if (b.charging) {
+        b.charging = false;
+        logBattle(`🛡️ 클레어의 아이기스 방벽이 적의 필살기 충전을 완벽히 차단했습니다!`);
+      } else {
+        logBattle(`💚 아군 부대 체력 ${heal} 회복!`);
+      }
+    } else if (h.id === 'lyra') {
+      b.cost = Math.min(10, b.cost + 2);
+      logBattle(`🎵 라이라의 선율로 전술 코스트 2 즉시 회복!`);
+    }
+
+    if (b.enemyHp <= 0) return finishBattle(true);
+    renderBattle();
+  }
+
+  function endTurn() {
+    const stg = STAGES[state.selectedStage];
+    const b = state.battle;
+
+    let autoDmg = 0;
+    state.squad.forEach(id => { autoDmg += Math.round(getHeroStats(id).atk * 0.45); });
+    if (b.shield) autoDmg = Math.round(autoDmg * 0.5);
+    b.enemyHp -= autoDmg;
+    animHit('sp_enemy');
+    logBattle(`🔫 편성 부대 일제 사격으로 적에게 ${autoDmg} 피해.`);
+
+    if (b.enemyHp <= 0) return finishBattle(true);
+
+    if (b.charging) {
+      const heavy = Math.round(stg.atk * 2.2);
+      b.allyHp -= heavy;
+      b.charging = false;
+      logBattle(`💥 적의 초고열 필살기 직격! 부대 체력 -${heavy}!`);
+    } else {
+      b.allyHp -= stg.atk;
+      logBattle(`💢 적 반격! 부대 체력 -${stg.atk}.`);
+      if (Math.random() < 0.48) {
+        b.charging = true;
+        logBattle(`⚠️ 경고: 적이 필살기 에너지를 충전하기 시작합니다!`);
+      }
+    }
+
+    if (b.allyHp <= 0) return finishBattle(false);
+    b.cost = Math.min(10, b.cost + 3);
+    renderBattle();
+  }
+
+  function animHit(elId) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.classList.remove('hit');
+    void el.offsetWidth;
+    el.classList.add('hit');
+  }
+
+  function finishBattle(win) {
+    const stg = STAGES[state.selectedStage];
+    const res = document.getElementById('screen-result');
+    const rew = document.getElementById('res-rewards');
+    const nextBtn = document.getElementById('btn-res-next');
+
+    if (win) {
+      state.stats.wins += 1;
+      state.patLeft = 3;
+      state.talkDone = false;
+      const ratio = state.battle.allyHp / state.battle.allyMaxHp;
+      const rank = ratio >= 0.7 ? 'RANK S' : (ratio >= 0.35 ? 'RANK A' : 'RANK B');
+      const first = !state.cleared.includes(stg.id);
+      const getGem = first ? stg.gem : 0;
+      const getGold = first ? stg.gold : Math.round(stg.gold * 0.5);
+      const getStone = first ? stg.stone : 1;
+      const getBook = first ? stg.book : 1;
+
+      if (first) state.cleared.push(stg.id);
+      state.gems += getGem;
+      state.gold += getGold;
+      state.stones += getStone;
+      state.books += getBook;
+
+      document.getElementById('res-sub').innerText = `SECTOR ${stg.code} CLEAR`;
+      document.getElementById('res-title').innerText = '작전 승리!';
+      document.getElementById('res-title').style.color = '#38bdf8';
+      document.getElementById('res-rank').innerText = rank;
+      document.getElementById('res-desc').innerText = '라운지 대원의 교감 횟수와 대화가 충전되었습니다!';
+      rew.innerHTML = `
+        ${getGem > 0 ? `<div class="res-pill">💠 +${getGem}</div>` : ''}
+        <div class="res-pill">🪙 +${getGold}</div>
+        <div class="res-pill">💎 +${getStone}</div>
+        <div class="res-pill">📘 +${getBook}</div>`;
+      nextBtn.style.display = state.selectedStage < STAGES.length - 1 ? 'block' : 'none';
+    } else {
+      document.getElementById('res-sub').innerText = `SECTOR ${stg.code} FAILED`;
+      document.getElementById('res-title').innerText = '작전 실패';
+      document.getElementById('res-title').style.color = '#ef4444';
+      document.getElementById('res-rank').innerText = 'RETREAT';
+      document.getElementById('res-desc').innerText = '스킬 강화나 대원 모집(최대 5인 편성) 후 다시 도전해 보세요!';
+      rew.innerHTML = `<div class="res-pill">보상 없음</div>`;
+      nextBtn.style.display = 'none';
+    }
+    res.style.display = 'flex';
+    renderAll();
+  }
+
+  function closeResult(mode) {
+    document.getElementById('screen-result').style.display = 'none';
+    if (mode === 'lobby') {
+      switchScreen('lobby');
+    } else {
+      state.selectedStage = Math.min(STAGES.length - 1, state.selectedStage + 1);
+      resetBattle();
+      renderAll();
+    }
+  }
+
+  function logBattle(msg) {
+    const box = document.getElementById('bt-log');
+    box.innerHTML = `<div>• ${msg}</div>` + box.innerHTML;
+  }
+
+  renderAll();
+</script>
+</body>
+</html>
