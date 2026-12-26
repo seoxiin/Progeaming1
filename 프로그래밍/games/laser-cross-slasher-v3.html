@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CROSS-PRODUCT SLASHER v3 // SINGLE-BLADE RHYTHM</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #04060c;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #e6f7ff;
+    cursor: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* 비디제틱(Non-Diegetic) HUD 오버레이 */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 18px 26px;
+  }
+  .hud-top {
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .hud-box {
+    background: rgba(6, 12, 22, 0.78);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 6px;
+    padding: 10px 16px;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.12);
+  }
+  .hud-label {
+    font-size: 11px; letter-spacing: 1.6px; color: #7ac8e0; text-transform: uppercase;
+  }
+  .hud-value {
+    font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
+    color: #ffffff; text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+  }
+  #combo-val { color: #00f5d4; }
+  .hud-center-top {
+    text-align: center;
+  }
+  .hp-bar-wrap {
+    width: 280px; height: 12px; background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px;
+    overflow: hidden; margin-top: 6px;
+  }
+  #hp-fill {
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, #ff2a5f, #00f5d4);
+    transition: width 0.1s ease-out;
+  }
+  #bpm-badge {
+    margin-top: 6px; font-size: 12px; font-weight: 800; color: #ffbe0b; letter-spacing: 1.2px;
+  }
+
+  #judge-popup {
+    position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 24px; font-weight: 900; letter-spacing: 2px;
+    pointer-events: none; opacity: 0;
+    transition: opacity 0.12s ease-out, transform 0.12s ease-out;
+    text-shadow: 0 0 14px rgba(0, 245, 212, 0.9);
+  }
+
+  .hud-bottom {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    font-size: 12px; color: #94b8c8;
+  }
+  .legend {
+    display: flex; gap: 18px;
+    background: rgba(6, 12, 22, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 8px 14px; border-radius: 6px;
+  }
+  .dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px;
+  }
+
+  /* 시작 / 게임오버 오버레이 */
+  #overlay {
+    position: fixed; inset: 0;
+    background: rgba(4, 7, 15, 0.86);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; z-index: 10; padding: 24px;
+    backdrop-filter: blur(6px);
+    cursor: default;
+  }
+  #overlay.hidden { display: none; }
+  h1 {
+    font-size: 40px; letter-spacing: 3px; font-weight: 900;
+    background: linear-gradient(90deg, #00f5d4, #00bbf9);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+  .sub {
+    max-width: 560px; line-height: 1.6; color: #b8d8e8; font-size: 14px; margin-bottom: 22px;
+  }
+  .controls-card {
+    background: rgba(14, 24, 42, 0.88);
+    border: 1px solid rgba(0, 245, 212, 0.35);
+    border-radius: 8px; padding: 14px 20px; margin-bottom: 24px;
+    text-align: left; font-size: 13px; line-height: 1.75; color: #dff6ff;
+  }
+  .controls-card b { color: #00f5d4; }
+  .controls-card .warn { color: #ff3b5c; font-weight: 700; }
+  button {
+    pointer-events: auto;
+    background: linear-gradient(90deg, #00f5d4, #00bbf9);
+    color: #031019; border: none; border-radius: 6px;
+    padding: 14px 36px; font-size: 16px; font-weight: 800; letter-spacing: 1.5px;
+    cursor: pointer; box-shadow: 0 0 24px rgba(0, 245, 212, 0.45);
+    transition: transform 0.1s ease;
+  }
+  button:hover { transform: scale(1.04); }
+  #damage-flash {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(circle, transparent 45%, rgba(255, 25, 65, 0.6) 100%);
+    opacity: 0; transition: opacity 0.16s ease-out;
+  }
+</style>
+</head>
+<body>
+
+<div id="damage-flash"></div>
+<div id="judge-popup">PERFECT!</div>
+
+<!-- 비디제틱 UI -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-box">
+      <div class="hud-label">SCORE</div>
+      <div class="hud-value" id="score-val">0</div>
+    </div>
+
+    <div class="hud-box hud-center-top">
+      <div class="hud-label">SHIELD INTEGRITY</div>
+      <div class="hp-bar-wrap"><div id="hp-fill"></div></div>
+      <div id="bpm-badge">128 BPM // SINGLE-BLADE CHOREOGRAPHY</div>
+    </div>
+
+    <div class="hud-box" style="text-align:right;">
+      <div class="hud-label">COMBO</div>
+      <div class="hud-value" id="combo-val">0x</div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="legend">
+      <div><span class="dot" style="background:#00f5d4;box-shadow:0 0 8px #00f5d4;"></span><b>타겟 상자</b>: 한 번의 스윙 궤적으로 연결해 절단</div>
+      <div><span class="dot" style="background:#ff1e42;border-radius:50%;box-shadow:0 0 8px #ff1e42;"></span><b>가시 폭탄</b>: 적색 구체+경고 링 (회피 필수)</div>
+    </div>
+    <div class="hud-box" style="padding:6px 12px;">
+      <span class="hud-label">SINGLE-BLADE FLOW ENGINE</span>
+    </div>
+  </div>
+</div>
+
+<!-- 시작 / 종료 화면 -->
+<div id="overlay">
+  <h1 id="overlay-title">LASER CROSS-SLASHER v3</h1>
+  <p class="sub" id="overlay-desc">
+    <b>단일 레이저(Single Blade)</b> 조작에 최적화되어 설계된 리듬 코레오그래피입니다.<br/>
+    무리한 양손 동시 입력 없이, 한 번의 유려한 스윙 동선으로 모든 상자를 베어 넘기세요.
+  </p>
+  <div class="controls-card">
+    <div>• <b>단일 레이저 동선 설계</b>: 양쪽 끝으로 동시에 벌어지는 억지 패턴을 제거하고, 한 손 스윙으로 이어지는 <b>연속 트릴·대각선 관통·웨이브 패턴</b>으로 재구성했습니다.</div>
+    <div>• <b>쾌적한 리듬 속도</b>: <b>128 → 162 BPM</b>의 리듬감 있는 템포와 읽기 쉬운 접근 속도로 어려운 구간도 리듬을 타며 클리어할 수 있습니다.</div>
+    <div>• <b>외적 단면 절단</b>: 레이저 방향(<b>v₁</b>) × 스윙 이동 벡터(<b>v₂</b>)의 외적으로 계산된 평면을 따라 상자가 실제 두 조각으로 갈라집니다.</div>
+    <div>• <span class="warn">폭탄 주의</span>: <b>적색 가시 구체 + 회전 링</b>만 피해 스윙 궤적을 그리세요.</div>
+  </div>
+  <button id="start-btn">START BEAT SLASH</button>
+</div>
+
+<script>
+/* ============================================================================
+   3D 벡터/행렬 수학 엔진
+   ============================================================================ */
+const Vec3 = {
+  add: (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]],
+  sub: (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]],
+  scale: (a, s) => [a[0]*s, a[1]*s, a[2]*s],
+  dot: (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2],
+  cross: (a, b) => [
+    a[1]*b[2] - a[2]*b[1],
+    a[2]*b[0] - a[0]*b[2],
+    a[0]*b[1] - a[1]*b[0]
+  ],
+  len: (a) => Math.hypot(a[0], a[1], a[2]),
+  normalize: (a) => {
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0]/l, a[1]/l, a[2]/l];
+  },
+  lerp: (a, b, t) => [
+    a[0] + (b[0]-a[0])*t,
+    a[1] + (b[1]-a[1])*t,
+    a[2] + (b[2]-a[2])*t
+  ]
+};
+
+const Mat4 = {
+  perspective: (fovRad, aspect, near, far) => {
+    const f = 1.0 / Math.tan(fovRad / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, (2 * far * near) * nf, 0
+    ]);
+  },
+  compose: (pos, rot, scale) => {
+    const [x, y, z] = pos;
+    const [rx, ry, rz] = rot;
+    const [sx, sy, sz] = scale;
+    const cx = Math.cos(rx), sinx = Math.sin(rx);
+    const cy = Math.cos(ry), siny = Math.sin(ry);
+    const cz = Math.cos(rz), sinz = Math.sin(rz);
+
+    return new Float32Array([
+      cy * cz * sx, cy * sinz * sx, -siny * sx, 0,
+      (sinx * siny * cz - cx * sinz) * sy, (sinx * siny * sinz + cx * cz) * sy, sinx * cy * sy, 0,
+      (cx * siny * cz + sinx * sinz) * sz, (cx * siny * sinz - sinx * cz) * sz, cx * cy * sz, 0,
+      x, y, z, 1
+    ]);
+  },
+  invertRigid: (m) => ({
+    rotT: [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]],
+    t: [m[12], m[13], m[14]]
+  }),
+  worldPointToLocal: (inv, p) => {
+    const dx = p[0] - inv.t[0], dy = p[1] - inv.t[1], dz = p[2] - inv.t[2];
+    const r = inv.rotT;
+    return [
+      r[0]*dx + r[1]*dy + r[2]*dz,
+      r[3]*dx + r[4]*dy + r[5]*dz,
+      r[6]*dx + r[7]*dy + r[8]*dz
+    ];
+  },
+  worldDirToLocal: (inv, d) => {
+    const r = inv.rotT;
+    return Vec3.normalize([
+      r[0]*d[0] + r[1]*d[1] + r[2]*d[2],
+      r[3]*d[0] + r[4]*d[1] + r[5]*d[2],
+      r[6]*d[0] + r[7]*d[1] + r[8]*d[2]
+    ]);
+  }
+};
+
+/* ============================================================================
+   WebGL 초기화 및 셰이더
+   ============================================================================ */
+const canvas = document.createElement("canvas");
+document.body.prepend(canvas);
+const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
+
+const VS = `
+  attribute vec3 aPos;
+  attribute vec3 aNorm;
+  uniform mat4 uProj;
+  uniform mat4 uModel;
+  varying vec3 vNorm;
+  varying vec3 vWorldPos;
+  void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vNorm = mat3(uModel) * aNorm;
+    gl_Position = uProj * wp;
+  }
+`;
+
+const FS = `
+  precision mediump float;
+  varying vec3 vNorm;
+  varying vec3 vWorldPos;
+  uniform vec3 uColor;
+  uniform vec3 uEmissive;
+  uniform float uAlpha;
+  void main() {
+    vec3 n = normalize(vNorm);
+    vec3 lightDir = normalize(vec3(0.35, 0.85, 0.65));
+    float diff = max(dot(n, lightDir), 0.0) * 0.72 + 0.28;
+    vec3 viewDir = normalize(-vWorldPos);
+    float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 2.2);
+    vec3 col = uColor * diff + uEmissive + uColor * rim * 0.5;
+    gl_FragColor = vec4(col, uAlpha);
+  }
+`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const locPos = gl.getAttribLocation(prog, "aPos");
+const locNorm = gl.getAttribLocation(prog, "aNorm");
+const uProjLoc = gl.getUniformLocation(prog, "uProj");
+const uModelLoc = gl.getUniformLocation(prog, "uModel");
+const uColorLoc = gl.getUniformLocation(prog, "uColor");
+const uEmissiveLoc = gl.getUniformLocation(prog, "uEmissive");
+const uAlphaLoc = gl.getUniformLocation(prog, "uAlpha");
+
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+function createMesh(positions, normals) {
+  const posBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+  const normBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+  return { posBuf, normBuf, count: positions.length / 3 };
+}
+
+function drawMesh(mesh, modelMat, color, emissive=[0,0,0], alpha=1.0) {
+  gl.uniformMatrix4fv(uModelLoc, false, modelMat);
+  gl.uniform3fv(uColorLoc, color);
+  gl.uniform3fv(uEmissiveLoc, emissive);
+  gl.uniform1f(uAlphaLoc, alpha);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+  gl.enableVertexAttribArray(locPos);
+  gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+  gl.enableVertexAttribArray(locNorm);
+  gl.vertexAttribPointer(locNorm, 3, gl.FLOAT, false, 0, 0);
+
+  gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+}
+
+/* ============================================================================
+   기하학 모델 생성 (상자, 폭탄, 경고 링, 레이저)
+   ============================================================================ */
+function buildBoxGeometry(s = 0.62) {
+  const faces = [
+    { n: [ 0, 0, 1], v: [[-s,-s, s],[ s,-s, s],[ s, s, s],[-s, s, s]] },
+    { n: [ 0, 0,-1], v: [[ s,-s,-s],[-s,-s,-s],[-s, s,-s],[ s, s,-s]] },
+    { n: [ 0, 1, 0], v: [[-s, s, s],[ s, s, s],[ s, s,-s],[-s, s,-s]] },
+    { n: [ 0,-1, 0], v: [[-s,-s,-s],[ s,-s,-s],[ s,-s, s],[-s,-s, s]] },
+    { n: [ 1, 0, 0], v: [[ s,-s, s],[ s,-s,-s],[ s, s,-s],[ s, s, s]] },
+    { n: [-1, 0, 0], v: [[-s,-s,-s],[-s,-s, s],[-s, s, s],[-s, s,-s]] }
+  ];
+  const pos = [], norm = [];
+  for (const f of faces) {
+    for (const i of [0,1,2, 0,2,3]) {
+      pos.push(...f.v[i]);
+      norm.push(...f.n);
+    }
+  }
+  return { pos, norm };
+}
+
+function buildBombGeometry() {
+  const pos = [], norm = [];
+  const r = 0.43;
+  const latBands = 10, lonBands = 14;
+  for (let lat = 0; lat < latBands; lat++) {
+    const t1 = (lat / latBands) * Math.PI;
+    const t2 = ((lat + 1) / latBands) * Math.PI;
+    for (let lon = 0; lon < lonBands; lon++) {
+      const p1 = (lon / lonBands) * Math.PI * 2;
+      const p2 = ((lon + 1) / lonBands) * Math.PI * 2;
+      const pts = [
+        [Math.sin(t1)*Math.cos(p1), Math.cos(t1), Math.sin(t1)*Math.sin(p1)],
+        [Math.sin(t2)*Math.cos(p1), Math.cos(t2), Math.sin(t2)*Math.sin(p1)],
+        [Math.sin(t2)*Math.cos(p2), Math.cos(t2), Math.sin(t2)*Math.sin(p2)],
+        [Math.sin(t1)*Math.cos(p2), Math.cos(t1), Math.sin(t1)*Math.sin(p2)]
+      ];
+      for (const i of [0,1,2, 0,2,3]) {
+        norm.push(...pts[i]);
+        pos.push(pts[i][0]*r, pts[i][1]*r, pts[i][2]*r);
+      }
+    }
+  }
+  const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  for (const d of dirs) {
+    const tip = Vec3.scale(d, 0.74);
+    const up = Math.abs(d[1]) > 0.9 ? [1,0,0] : [0,1,0];
+    const side1 = Vec3.normalize(Vec3.cross(d, up));
+    const side2 = Vec3.normalize(Vec3.cross(d, side1));
+    const baseCenter = Vec3.scale(d, 0.35);
+    const bR = 0.12;
+    const ring = [
+      Vec3.add(baseCenter, Vec3.scale(side1, bR)),
+      Vec3.add(baseCenter, Vec3.scale(side2, bR)),
+      Vec3.add(baseCenter, Vec3.scale(side1, -bR)),
+      Vec3.add(baseCenter, Vec3.scale(side2, -bR))
+    ];
+    for (let k = 0; k < 4; k++) {
+      const a = ring[k], b = ring[(k+1)%4];
+      const fn = Vec3.normalize(Vec3.cross(Vec3.sub(b, a), Vec3.sub(tip, a)));
+      pos.push(...a, ...b, ...tip);
+      norm.push(...fn, ...fn, ...fn);
+    }
+  }
+  return createMesh(pos, norm);
+}
+
+function buildWarningRingMesh() {
+  const pos = [], norm = [];
+  const segs = 32, rIn = 0.68, rOut = 0.78;
+  for (let i = 0; i < segs; i++) {
+    const a1 = (i / segs) * Math.PI * 2;
+    const a2 = ((i + 1) / segs) * Math.PI * 2;
+    const v0 = [Math.cos(a1)*rIn, Math.sin(a1)*rIn, 0];
+    const v1 = [Math.cos(a1)*rOut, Math.sin(a1)*rOut, 0];
+    const v2 = [Math.cos(a2)*rOut, Math.sin(a2)*rOut, 0];
+    const v3 = [Math.cos(a2)*rIn, Math.sin(a2)*rIn, 0];
+    for (const v of [v0,v1,v2, v0,v2,v3]) {
+      pos.push(...v);
+      norm.push(0, 0, 1);
+    }
+  }
+  return createMesh(pos, norm);
+}
+
+/* ============================================================================
+   핵심 수학: 벡터 외적 기반 3D 메시 평면 절단 알고리즘
+   ============================================================================ */
+function sliceGeometryByPlane(geom, planePoint, planeNormal) {
+  const posA = [], normA = [];
+  const posB = [], normB = [];
+  const capVerts = [];
+
+  const signedDist = (p) => Vec3.dot(Vec3.sub(p, planePoint), planeNormal);
+  const intersectEdge = (p1, p2, d1, d2) => Vec3.lerp(p1, p2, d1 / (d1 - d2));
+
+  for (let i = 0; i < geom.pos.length; i += 9) {
+    const v0 = [geom.pos[i],   geom.pos[i+1], geom.pos[i+2]];
+    const v1 = [geom.pos[i+3], geom.pos[i+4], geom.pos[i+5]];
+    const v2 = [geom.pos[i+6], geom.pos[i+7], geom.pos[i+8]];
+    const n0 = [geom.norm[i],  geom.norm[i+1], geom.norm[i+2]];
+
+    const verts = [v0, v1, v2];
+    const dists = [signedDist(v0), signedDist(v1), signedDist(v2)];
+
+    const polyA = [], polyB = [];
+    const edgeHits = [];
+
+    for (let j = 0; j < 3; j++) {
+      const currV = verts[j];
+      const nextV = verts[(j + 1) % 3];
+      const currD = dists[j];
+      const nextD = dists[(j + 1) % 3];
+
+      if (currD >= 0) polyA.push(currV);
+      if (currD <= 0) polyB.push(currV);
+
+      if ((currD > 0 && nextD < 0) || (currD < 0 && nextD > 0)) {
+        const hit = intersectEdge(currV, nextV, currD, nextD);
+        polyA.push(hit);
+        polyB.push(hit);
+        edgeHits.push(hit);
+      }
+    }
+
+    if (edgeHits.length === 2) capVerts.push(edgeHits[0], edgeHits[1]);
+
+    const emitPoly = (poly, outP, outN) => {
+      if (poly.length < 3) return;
+      for (let k = 1; k < poly.length - 1; k++) {
+        outP.push(...poly[0], ...poly[k], ...poly[k+1]);
+        outN.push(...n0, ...n0, ...n0);
+      }
+    };
+
+    emitPoly(polyA, posA, normA);
+    emitPoly(polyB, posB, normB);
+  }
+
+  if (capVerts.length >= 6) {
+    let center = [0, 0, 0];
+    for (const v of capVerts) center = Vec3.add(center, v);
+    center = Vec3.scale(center, 1 / capVerts.length);
+
+    const negNorm = Vec3.scale(planeNormal, -1);
+    for (let i = 0; i < capVerts.length; i += 2) {
+      const a = capVerts[i], b = capVerts[i+1];
+      posA.push(...center, ...b, ...a);
+      normA.push(...negNorm, ...negNorm, ...negNorm);
+      posB.push(...center, ...a, ...b);
+      normB.push(...planeNormal, ...planeNormal, ...planeNormal);
+    }
+  }
+
+  return {
+    meshA: posA.length > 0 ? createMesh(posA, normA) : null,
+    meshB: posB.length > 0 ? createMesh(posB, normB) : null
+  };
+}
+
+/* ============================================================================
+   리듬 비트 신디사이저 (Web Audio API)
+   ============================================================================ */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playTone(freqStart, freqEnd, dur, type="sawtooth", gainVal=0.14) {
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + dur);
+  gain.gain.setValueAtTime(gainVal, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + dur);
+}
+
+const BASS_NOTES = [65.41, 65.41, 77.78, 87.31, 98.00, 87.31, 77.78, 58.27];
+function playBeatPulse(step) {
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  const now = audioCtx.currentTime;
+  if (step % 2 === 0) {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(130, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.15);
+  }
+  const bassFreq = BASS_NOTES[step % BASS_NOTES.length];
+  const bOsc = audioCtx.createOscillator();
+  const bGain = audioCtx.createGain();
+  bOsc.type = "sawtooth";
+  bOsc.frequency.setValueAtTime(bassFreq, now);
+  bGain.gain.setValueAtTime(step % 2 === 1 ? 0.07 : 0.035, now);
+  bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  bOsc.connect(bGain); bGain.connect(audioCtx.destination);
+  bOsc.start(now); bOsc.stop(now + 0.16);
+}
+
+const baseBoxGeom = buildBoxGeometry(0.62);
+const baseBoxMesh = createMesh(baseBoxGeom.pos, baseBoxGeom.norm);
+const bombMesh = buildBombGeometry();
+const ringMesh = buildWarningRingMesh();
+const unitBoxMesh = createMesh(buildBoxGeometry(0.5).pos, buildBoxGeometry(0.5).norm);
+
+let projMatrix = Mat4.perspective(Math.PI / 3, window.innerWidth / window.innerHeight, 0.1, 100);
+function onResize() {
+  canvas.width = window.innerWidth * window.devicePixelRatio;
+  canvas.height = window.innerHeight * window.devicePixelRatio;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  projMatrix = Mat4.perspective(Math.PI / 3, window.innerWidth / window.innerHeight, 0.1, 100);
+}
+window.addEventListener("resize", onResize);
+onResize();
+
+// 게임 상태
+let isPlaying = false;
+let score = 0;
+let combo = 0;
+let hp = 100;
+let elapsed = 0;
+
+// 리듬 클락 (단일 레이저로 리듬을 타기 좋은 128 -> 최대 162 BPM)
+let currentBPM = 128;
+let beatAccumulator = 0;
+let eighthStep = 0;
+let beatPulseVisual = 0;
+
+let targets = [];
+let fragments = [];
+let particles = [];
+let slashTrails = [];
+
+// 단일 레이저 상태 (중앙 하단 힐트에서 좌·우 전 구역을 균형 있게 커버)
+const hiltPos = [0.0, -0.92, -0.8];
+const LASER_LENGTH = 9.0;
+let pointerNDC = [0, 0];
+let laserTipWorld = [0, 0, -9.0];
+let prevLaserTipWorld = [0, 0, -9.0];
+let swingVelocity = [0, 0, 0];
+let swingSpeed = 0;
+
+window.addEventListener("mousemove", (e) => {
+  pointerNDC[0] = (e.clientX / window.innerWidth) * 2 - 1;
+  pointerNDC[1] = -(e.clientY / window.innerHeight) * 2 + 1;
+});
+
+function updateLaserTransform(dt) {
+  const zPlane = -5.5;
+  const tanHalfFov = Math.tan(Math.PI / 6);
+  const aspect = window.innerWidth / window.innerHeight;
+  const targetX = pointerNDC[0] * Math.abs(zPlane) * tanHalfFov * aspect;
+  const targetY = pointerNDC[1] * Math.abs(zPlane) * tanHalfFov;
+
+  const rawDir = Vec3.normalize(Vec3.sub([targetX, targetY, zPlane], hiltPos));
+  const nextTip = Vec3.add(hiltPos, Vec3.scale(rawDir, LASER_LENGTH));
+
+  prevLaserTipWorld = [...laserTipWorld];
+  laserTipWorld = nextTip;
+
+  if (dt > 0) {
+    swingVelocity = Vec3.scale(Vec3.sub(laserTipWorld, prevLaserTipWorld), 1 / dt);
+    swingSpeed = Vec3.len(swingVelocity);
+  }
+}
+
+/* ============================================================================
+   단일 레이저 전용(Single-Blade Choreography) 리듬 패턴 생성기
+   - 동시에 양 끝에서 나오는 억지 동시 타격을 배제하고,
+     한 번의 스윙 궤적(일자 관통, 대각선 관통, 왕복 트릴, 웨이브)으로 모두 베어낼 수 있도록 설계
+   ============================================================================ */
+const BOX_PALETTE = [
+  [0.0, 0.96, 0.83],  // 네온 시안
+  [0.0, 0.72, 1.0],   // 일렉트릭 블루
+  [0.55, 0.98, 0.15]  // 라임 민트
+];
+
+// 단일 레이저의 가동 범위에 맞춘 콤팩트 4x3 그리드
+const COLS = [-1.75, -0.58, 0.58, 1.75];
+const ROWS = [-0.95, 0.05, 1.05];
+let lastCol = 1;
+let sweepDir = 1;
+
+function spawnNode(colIdx, rowIdx, isBomb, speedZ, zOffset = 0) {
+  const x = COLS[Math.max(0, Math.min(3, colIdx))];
+  const y = ROWS[Math.max(0, Math.min(2, rowIdx))];
+  targets.push({
+    isBomb,
+    pos: [x, y, -32 - zOffset],
+    vel: [0, 0, speedZ],
+    rot: [Math.random()*2, Math.random()*2, Math.random()*2],
+    rotVel: isBomb ? [2.0, 5.2, 2.0] : [1.5, 2.0, 1.5],
+    color: isBomb ? [1.0, 0.08, 0.22] : BOX_PALETTE[(colIdx + rowIdx) % BOX_PALETTE.length],
+    radius: isBomb ? 0.54 : 0.90, // 폭탄 판정은 정직하게, 상자 절단 판정은 넉넉하게
+    sliced: false
+  });
+}
+
+function onEighthBeat(step) {
+  // BPM 점진적 가속 (128 -> 최대 162 BPM)
+  currentBPM = Math.min(162, 128 + Math.floor(elapsed * 0.55));
+  const speedZ = 20.5 + (currentBPM - 128) * 0.28;
+
+  // 기본 4분음표(짝수 스텝) 위주로 진행하고, 중반 이후에만 짧은 8분음표 연타 삽입
+  const isQuarter = (step % 2 === 0);
+  const isFastBurst = elapsed > 14 && (step % 8 === 5 || (elapsed > 28 && step % 4 === 1));
+  if (!isQuarter && !isFastBurst) return;
+
+  const phrase = Math.floor(step / 8) % 5;
+
+  if (phrase === 0) {
+    // 1. 한 손 왕복 트릴 (좌 -> 우 -> 좌 -> 우 리듬 스윙)
+    lastCol = (lastCol <= 1) ? 3 : 0;
+    const r = (step % 4 === 0) ? 1 : 2;
+    spawnNode(lastCol, r, false, speedZ);
+    // 스윙 경로를 막지 않는 반대쪽 구석에만 가끔 폭탄 배치
+    if (elapsed > 10 && step % 4 === 0 && Math.random() < 0.4) {
+      spawnNode(lastCol === 3 ? 0 : 3, 0, true, speedZ);
+    }
+  } else if (phrase === 1) {
+    // 2. 단일 대각선 원-스윙 관통 (한 번의 대각선 베기로 2개를 연속 절단)
+    if (step % 4 === 0) {
+      const leftToRight = Math.random() < 0.5;
+      if (leftToRight) {
+        spawnNode(0, 2, false, speedZ, 0);
+        spawnNode(2, 1, false, speedZ, 1.1);
+        if (elapsed > 16) spawnNode(3, 2, true, speedZ, 0.5);
+      } else {
+        spawnNode(3, 2, false, speedZ, 0);
+        spawnNode(1, 1, false, speedZ, 1.1);
+        if (elapsed > 16) spawnNode(0, 2, true, speedZ, 0.5);
+      }
+    }
+  } else if (phrase === 2) {
+    // 3. 계단식 웨이브 스트림 (인접한 레인으로 자연스럽게 이어지는 연타)
+    lastCol += sweepDir;
+    if (lastCol >= 3) { lastCol = 3; sweepDir = -1; }
+    if (lastCol <= 0) { lastCol = 0; sweepDir = 1; }
+    const rowWave = [0, 1, 2, 1][step % 4];
+    spawnNode(lastCol, rowWave, false, speedZ);
+  } else if (phrase === 3) {
+    // 4. 폭탄 게이트 통과 (3개 레인 중 2개는 폭탄, 1개는 상자 -> 정확한 조준 스윙)
+    if (step % 4 === 0) {
+      const targetCol = Math.floor(Math.random() * 4);
+      const r = 1;
+      spawnNode(targetCol, r, false, speedZ);
+      // 바로 옆이 아닌 떨어진 칸에만 폭탄을 두어 실수로 닿지 않게 배려
+      for (let c = 0; c < 4; c++) {
+        if (Math.abs(c - targetCol) >= 2 && Math.random() < 0.75) {
+          spawnNode(c, r, true, speedZ);
+        }
+      }
+    }
+  } else {
+    // 5. 수직 다운슬래시 & 어퍼컷 콤보 (같은 열 위->아래 한 번에 베기)
+    if (step % 4 === 0) {
+      const c = Math.floor(Math.random() * 4);
+      spawnNode(c, 2, false, speedZ, 0);
+      spawnNode(c, 0, false, speedZ, 1.2);
+      const bombCol = (c + 2) % 4;
+      if (elapsed > 12) spawnNode(bombCol, 1, true, speedZ, 0.6);
+    }
+  }
+}
+
+/* ============================================================================
+   스윕(Swept) 궤적 정밀 판정
+   ============================================================================ */
+function distSegmentToPoint(a, b, p) {
+  const ab = Vec3.sub(b, a);
+  const ap = Vec3.sub(p, a);
+  const lenSq = Vec3.dot(ab, ab) || 1e-6;
+  const t = Math.max(0, Math.min(1, Vec3.dot(ap, ab) / lenSq));
+  const closest = Vec3.add(a, Vec3.scale(ab, t));
+  return { dist: Vec3.len(Vec3.sub(p, closest)), closest };
+}
+
+function checkSweptLaserHit(targetPos, hitRadius) {
+  let best = { hit: false, dist: Infinity, closest: targetPos };
+  for (let s = 0; s <= 5; s++) {
+    const alpha = s / 5;
+    const tipSample = Vec3.lerp(prevLaserTipWorld, laserTipWorld, alpha);
+    const res = distSegmentToPoint(hiltPos, tipSample, targetPos);
+    if (res.dist < hitRadius && res.dist < best.dist) {
+      best = { hit: true, dist: res.dist, closest: res.closest };
+    }
+  }
+  return best;
+}
+
+const judgeEl = document.getElementById("judge-popup");
+let judgeTimeout = null;
+function showJudge(text, color="#00f5d4") {
+  judgeEl.textContent = text;
+  judgeEl.style.color = color;
+  judgeEl.style.opacity = "1";
+  judgeEl.style.transform = "translate(-50%, -62%) scale(1.08)";
+  clearTimeout(judgeTimeout);
+  judgeTimeout = setTimeout(() => {
+    judgeEl.style.opacity = "0";
+    judgeEl.style.transform = "translate(-50%, -50%) scale(1.0)";
+  }, 220);
+}
+
+function handleCollisions() {
+  const isSwinging = swingSpeed > 0.9;
+
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i];
+    if (t.sliced) continue;
+
+    const hitInfo = t.isBomb
+      ? distSegmentToPoint(hiltPos, laserTipWorld, t.pos)
+      : checkSweptLaserHit(t.pos, t.radius);
+
+    const hitDetected = t.isBomb ? (hitInfo.dist < t.radius) : (hitInfo.hit && isSwinging);
+
+    if (hitDetected) {
+      t.sliced = true;
+
+      if (t.isBomb) {
+        combo = 0;
+        hp = Math.max(0, hp - 26);
+        triggerDamageFlash();
+        showJudge("BOMB HIT! -26", "#ff2a5f");
+        playTone(130, 32, 0.34, "sawtooth", 0.24);
+        spawnExplosionParticles(t.pos, [1.0, 0.15, 0.25], 24);
+        targets.splice(i, 1);
+        if (hp <= 0) endGame();
+        continue;
+      }
+
+      // 1. 벡터 외적(Cross Product): 레이저 방향(v1) × 스윙 이동 벡터(v2) = 절단 평면 법선(n)
+      const v1 = Vec3.normalize(Vec3.sub(laserTipWorld, hiltPos));
+      const v2 = Vec3.len(swingVelocity) > 0.01 ? Vec3.normalize(swingVelocity) : [1, 0, 0];
+      let worldNormal = Vec3.cross(v1, v2);
+      if (Vec3.len(worldNormal) < 0.05) {
+        worldNormal = [0, 1, 0];
+      } else {
+        worldNormal = Vec3.normalize(worldNormal);
+      }
+
+      // 2. 월드 평면을 상자 로컬 좌표계로 변환
+      const modelMat = Mat4.compose(t.pos, t.rot, [1, 1, 1]);
+      const invMat = Mat4.invertRigid(modelMat);
+      const localNormal = Mat4.worldDirToLocal(invMat, worldNormal);
+      const localPoint = Mat4.worldPointToLocal(invMat, hitInfo.closest);
+      const clampedPoint = [
+        Math.max(-0.22, Math.min(0.22, localPoint[0])),
+        Math.max(-0.22, Math.min(0.22, localPoint[1])),
+        Math.max(-0.22, Math.min(0.22, localPoint[2]))
+      ];
+
+      // 3. 실제 메시 정점 및 단면(Cap) 분리
+      const { meshA, meshB } = sliceGeometryByPlane(baseBoxGeom, clampedPoint, localNormal);
+
+      const sepImpulse = Vec3.scale(worldNormal, 4.2);
+      if (meshA) {
+        fragments.push({
+          mesh: meshA,
+          pos: [...t.pos],
+          vel: Vec3.add(Vec3.scale(t.vel, 0.28), sepImpulse),
+          rot: [...t.rot],
+          rotVel: [t.rotVel[0]+4, t.rotVel[1]-3, t.rotVel[2]+5],
+          color: t.color,
+          life: 1.05
+        });
+      }
+      if (meshB) {
+        fragments.push({
+          mesh: meshB,
+          pos: [...t.pos],
+          vel: Vec3.sub(Vec3.scale(t.vel, 0.28), sepImpulse),
+          rot: [...t.rot],
+          rotVel: [t.rotVel[0]-4, t.rotVel[1]+3, t.rotVel[2]-5],
+          color: t.color,
+          life: 1.05
+        });
+      }
+
+      const timingError = Math.abs(t.pos[2] - (-5.5));
+      const isPerfect = timingError < 2.4;
+      combo += 1;
+      const gainScore = (isPerfect ? 150 : 100) + Math.min(combo * 15, 750);
+      score += gainScore;
+      hp = Math.min(100, hp + 1.8);
+
+      showJudge(isPerfect ? "PERFECT SLASH!" : "GREAT!", isPerfect ? "#00f5d4" : "#72efdd");
+      playTone(isPerfect ? 660 : 520, isPerfect ? 1180 : 880, 0.1, "triangle", 0.14);
+      spawnExplosionParticles(t.pos, t.color, 15);
+      targets.splice(i, 1);
+    }
+  }
+}
+
+function spawnExplosionParticles(origin, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      pos: [...origin],
+      vel: [(Math.random()-0.5)*13, (Math.random()-0.5)*13, (Math.random()-0.5)*13],
+      color,
+      life: 0.4 + Math.random()*0.25
+    });
+  }
+}
+
+function triggerDamageFlash() {
+  const el = document.getElementById("damage-flash");
+  el.style.opacity = "1";
+  setTimeout(() => { el.style.opacity = "0"; }, 160);
+}
+
+/* ============================================================================
+   UI 및 렌더링 루프
+   ============================================================================ */
+const scoreEl = document.getElementById("score-val");
+const comboEl = document.getElementById("combo-val");
+const hpFillEl = document.getElementById("hp-fill");
+const bpmBadgeEl = document.getElementById("bpm-badge");
+const overlayEl = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlay-title");
+const overlayDesc = document.getElementById("overlay-desc");
+const startBtn = document.getElementById("start-btn");
+
+function updateHUD() {
+  scoreEl.textContent = score.toLocaleString();
+  comboEl.textContent = combo + "x";
+  hpFillEl.style.width = hp + "%";
+  bpmBadgeEl.textContent = `${currentBPM} BPM // ${currentBPM >= 150 ? "FEVER FLOW" : "SINGLE-BLADE RHYTHM"}`;
+}
+
+function startGame() {
+  score = 0;
+  combo = 0;
+  hp = 100;
+  elapsed = 0;
+  currentBPM = 128;
+  beatAccumulator = 0;
+  eighthStep = 0;
+  targets = [];
+  fragments = [];
+  particles = [];
+  slashTrails = [];
+  isPlaying = true;
+  overlayEl.classList.add("hidden");
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  updateHUD();
+}
+
+function endGame() {
+  isPlaying = false;
+  overlayTitle.textContent = "STAGE COMPLETE / OVER";
+  overlayDesc.innerHTML = `최종 점수: <b style="color:#00f5d4;font-size:22px;">${score.toLocaleString()}</b> &nbsp;|&nbsp; 도달 템포: <b>${currentBPM} BPM</b> (${elapsed.toFixed(1)}초)<br/>단일 레이저 스윙 리듬을 유지하며 최고 기록에 도전하세요.`;
+  startBtn.textContent = "RETRY BEAT SLASH";
+  overlayEl.classList.remove("hidden");
+}
+
+startBtn.addEventListener("click", startGame);
+
+function drawTunnelGuides() {
+  const pulse = beatPulseVisual;
+  const railColor = [0.06 + pulse*0.08, 0.22 + pulse*0.25, 0.36 + pulse*0.35];
+  const railOffsets = [[-2.4, -1.45], [2.4, -1.45], [-2.4, 1.45], [2.4, 1.45]];
+  for (const [rx, ry] of railOffsets) {
+    const m = Mat4.compose([rx, ry, -18], [0, 0, 0], [0.035, 0.035, 36]);
+    drawMesh(unitBoxMesh, m, railColor, Vec3.scale(railColor, 0.5), 0.65);
+  }
+  const frameBars = [
+    { pos: [0, -1.45, -5.5], scale: [4.8, 0.03, 0.03] },
+    { pos: [0,  1.45, -5.5], scale: [4.8, 0.03, 0.03] },
+    { pos: [-2.4, 0, -5.5], scale: [0.03, 2.9, 0.03] },
+    { pos: [ 2.4, 0, -5.5], scale: [0.03, 2.9, 0.03] }
+  ];
+  for (const b of frameBars) {
+    const m = Mat4.compose(b.pos, [0, 0, 0], b.scale);
+    drawMesh(unitBoxMesh, m, [0.0, 0.95, 0.85], [0.0, 0.4 + pulse*0.4, 0.45], 0.45 + pulse*0.3);
+  }
+}
+
+function drawPrecisionLaser() {
+  const diff = Vec3.sub(laserTipWorld, hiltPos);
+  const len = Vec3.len(diff);
+  const mid = Vec3.lerp(hiltPos, laserTipWorld, 0.5);
+  const dir = Vec3.normalize(diff);
+
+  const yaw = Math.atan2(dir[0], dir[2]);
+  const pitch = -Math.asin(Math.max(-1, Math.min(1, dir[1])));
+
+  const active = swingSpeed > 0.9;
+  const coreThick = active ? 0.036 : 0.024;
+  const coreMat = Mat4.compose(mid, [pitch, yaw, 0], [coreThick, coreThick, len]);
+  drawMesh(unitBoxMesh, coreMat, [0.9, 1.0, 1.0], [0.65, 0.98, 1.0], 1.0);
+
+  const auraThick = active ? 0.066 : 0.044;
+  const auraMat = Mat4.compose(mid, [pitch, yaw, 0], [auraThick, auraThick, len]);
+  drawMesh(unitBoxMesh, auraMat, [0.0, 0.95, 0.85], [0.0, 0.55, 0.55], 0.35);
+
+  const hiltMat = Mat4.compose(hiltPos, [pitch, yaw, 0], [0.08, 0.08, 0.34]);
+  drawMesh(unitBoxMesh, hiltMat, [0.22, 0.28, 0.36], [0.05, 0.1, 0.15], 1.0);
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  gl.clearColor(0.015, 0.025, 0.055, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(uProjLoc, false, projMatrix);
+
+  updateLaserTransform(dt);
+  beatPulseVisual = Math.max(0, beatPulseVisual - dt * 4.5);
+  drawTunnelGuides();
+
+  if (isPlaying) {
+    elapsed += dt;
+
+    const eighthInterval = (60 / currentBPM) / 2;
+    beatAccumulator += dt;
+    while (beatAccumulator >= eighthInterval) {
+      beatAccumulator -= eighthInterval;
+      if (eighthStep % 2 === 0) beatPulseVisual = 1.0;
+      playBeatPulse(eighthStep);
+      onEighthBeat(eighthStep);
+      eighthStep++;
+    }
+
+    if (swingSpeed > 3.5) {
+      slashTrails.push({
+        a: [...hiltPos],
+        b: [...laserTipWorld],
+        life: 0.09
+      });
+    }
+
+    handleCollisions();
+
+    for (let i = targets.length - 1; i >= 0; i--) {
+      const t = targets[i];
+      t.pos = Vec3.add(t.pos, Vec3.scale(t.vel, dt));
+      t.rot = Vec3.add(t.rot, Vec3.scale(t.rotVel, dt));
+
+      if (t.pos[2] > -0.4) {
+        if (!t.isBomb) {
+          combo = 0;
+          hp = Math.max(0, hp - 12);
+          triggerDamageFlash();
+          showJudge("MISS!", "#ff9f1c");
+          playTone(170, 85, 0.15, "square", 0.12);
+          if (hp <= 0) endGame();
+        }
+        targets.splice(i, 1);
+      }
+    }
+
+    for (let i = fragments.length - 1; i >= 0; i--) {
+      const f = fragments[i];
+      f.vel[1] -= 15.0 * dt;
+      f.pos = Vec3.add(f.pos, Vec3.scale(f.vel, dt));
+      f.rot = Vec3.add(f.rot, Vec3.scale(f.rotVel, dt));
+      f.life -= dt;
+      if (f.life <= 0) fragments.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.pos = Vec3.add(p.pos, Vec3.scale(p.vel, dt));
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = slashTrails.length - 1; i >= 0; i--) {
+      slashTrails[i].life -= dt;
+      if (slashTrails[i].life <= 0) slashTrails.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  for (const t of targets) {
+    const m = Mat4.compose(t.pos, t.rot, [1, 1, 1]);
+    if (t.isBomb) {
+      const pulse = 0.55 + 0.45 * Math.sin(now * 0.025);
+      drawMesh(bombMesh, m, [0.96, 0.05, 0.18], [0.6 * pulse, 0.0, 0.06], 1.0);
+      const ringM = Mat4.compose(t.pos, [0, 0, now * 0.006], [1, 1, 1]);
+      drawMesh(ringMesh, ringM, [1.0, 0.25, 0.3], [0.85 * pulse, 0.08, 0.1], 0.92);
+    } else {
+      drawMesh(baseBoxMesh, m, t.color, Vec3.scale(t.color, 0.25), 1.0);
+    }
+  }
+
+  for (const f of fragments) {
+    const m = Mat4.compose(f.pos, f.rot, [1, 1, 1]);
+    drawMesh(f.mesh, m, f.color, Vec3.scale(f.color, 0.48), Math.min(1, f.life * 1.4));
+  }
+
+  for (const tr of slashTrails) {
+    const mid = Vec3.lerp(tr.a, tr.b, 0.5);
+    const diff = Vec3.sub(tr.b, tr.a);
+    const len = Vec3.len(diff);
+    const dir = Vec3.normalize(diff);
+    const yaw = Math.atan2(dir[0], dir[2]);
+    const pitch = -Math.asin(Math.max(-1, Math.min(1, dir[1])));
+    const m = Mat4.compose(mid, [pitch, yaw, 0], [0.02, 0.02, len]);
+    drawMesh(unitBoxMesh, m, [0.0, 0.95, 0.85], [0.0, 0.6, 0.6], tr.life * 3.5);
+  }
+
+  for (const p of particles) {
+    const m = Mat4.compose(p.pos, [0, 0, 0], [0.055, 0.055, 0.055]);
+    drawMesh(unitBoxMesh, m, p.color, p.color, Math.min(1, p.life * 2));
+  }
+
+  drawPrecisionLaser();
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

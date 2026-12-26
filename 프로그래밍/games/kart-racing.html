@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>드리프트 카트</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#79c7f2;font-family:system-ui,"Malgun Gothic",sans-serif;user-select:none;touch-action:none}
+canvas#gl{width:100%;height:100%;display:block}
+.hud{position:fixed;color:#fff;font-weight:800;text-shadow:0 2px 0 #14233b,0 0 6px #14233b}
+#info{left:16px;top:12px;font-size:20px;line-height:1.5}
+#map{position:fixed;right:12px;top:12px;width:160px;height:160px;background:#14233baa;border-radius:12px}
+#speed{right:18px;bottom:16px;font-size:44px;font-style:italic}
+#boost{left:50%;transform:translateX(-50%);bottom:18px;width:240px;text-align:center}
+#bar{height:14px;border:3px solid #14233b;background:#fff6;border-radius:9px;overflow:hidden}
+#fill{height:100%;width:0;background:#ffd21f}
+#msg{left:0;right:0;top:28%;text-align:center;font-size:72px;pointer-events:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#14233bcc;color:#fff;text-align:center;padding:16px}
+#menu h1{font-size:44px;margin:0 0 8px;font-style:italic;color:#ffd21f}
+button{font:800 20px inherit;border:0;border-radius:12px;background:#ffd21f;color:#14233b;padding:14px 36px;cursor:pointer}
+.pad{position:fixed;bottom:80px;display:none;gap:10px}
+.pad button{padding:0;width:66px;height:66px;font-size:18px;opacity:.8;touch-action:none}
+@media (pointer:coarse){.pad{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="hud" id="info"></div>
+<canvas id="map" width="320" height="320"></canvas>
+<div class="hud" id="speed"></div>
+<div class="hud" id="boost"><div id="bar"><div id="fill"></div></div><span id="stock"></span></div>
+<div class="hud" id="msg"></div>
+<div class="pad" style="left:12px"><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
+<div class="pad" style="right:12px"><button data-k="ShiftLeft">드리프트</button><button data-k="Space">부스터</button></div>
+<div id="menu">
+  <h1>드리프트 카트</h1>
+  <p>가속은 자동입니다. 3바퀴를 먼저 돌면 승리!</p>
+  <p>← → 방향 전환 · Shift 드리프트 · Space 부스터<br>↓ 브레이크 · R 다시 시작</p>
+  <p>드리프트하면 게이지가 차고, 가득 차면 부스터를 얻습니다.</p>
+  <button id="go">출발하기</button>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("gl"),gl=cv.getContext("webgl");
+if(!gl){$("menu").textContent="이 브라우저는 WebGL을 지원하지 않습니다.";}
+
+/* ---------- 셰이더: 방향광 + 안개 ---------- */
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s}
+const prog=gl.createProgram();
+gl.attachShader(prog,shader(gl.VERTEX_SHADER,`
+attribute vec3 p,n,c; uniform mat4 VP,M; varying vec3 col; varying float d;
+void main(){vec4 w=M*vec4(p,1.0);gl_Position=VP*w;
+ float l=0.6+0.4*max(dot(normalize(mat3(M)*n),normalize(vec3(0.4,1.0,0.3))),0.0);
+ col=c*l;d=gl_Position.w;}`));
+gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,`
+precision mediump float; varying vec3 col; varying float d;
+void main(){gl_FragColor=vec4(mix(col,vec3(0.47,0.78,0.95),smoothstep(150.0,420.0,d)),1.0);}`));
+gl.linkProgram(prog);gl.useProgram(prog);
+const loc={p:gl.getAttribLocation(prog,"p"),n:gl.getAttribLocation(prog,"n"),c:gl.getAttribLocation(prog,"c"),
+VP:gl.getUniformLocation(prog,"VP"),M:gl.getUniformLocation(prog,"M")};
+
+/* ---------- 행렬 수학 (열 우선) ---------- */
+function mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o}
+function perspective(fov,asp,n,f){const t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+function lookAt(e,t){const z=norm(sub(e,t)),x=norm(cross([0,1,0],z)),y=cross(z,x);
+return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])}
+const model=(x,y,z,a)=>{const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,x,y,z,1])};
+const I=model(0,0,0,0);
+
+/* ---------- 메시 ---------- */
+function quad(v,a,b,c,d,col){const n=norm(cross(sub(b,a),sub(c,a)));if(n[1]<-.5)n[1]*=-1;
+for(const p of [a,b,c,a,c,d])v.push(...p,...n,...col)}
+function box(v,x,y,z,w,h,l,col){const P=(i,j,k)=>[x+i*w/2,y+j*h/2,z+k*l/2];
+quad(v,P(-1,1,-1),P(-1,1,1),P(1,1,1),P(1,1,-1),col);
+quad(v,P(-1,-1,1),P(1,-1,1),P(1,1,1),P(-1,1,1),col);
+quad(v,P(1,-1,-1),P(-1,-1,-1),P(-1,1,-1),P(1,1,-1),col);
+quad(v,P(1,-1,1),P(1,-1,-1),P(1,1,-1),P(1,1,1),col);
+quad(v,P(-1,-1,-1),P(-1,-1,1),P(-1,1,1),P(-1,1,-1),col)}
+function mesh(v){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);return{b,n:v.length/9}}
+function draw(m,M){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);
+[loc.p,loc.n,loc.c].forEach((l,i)=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,36,i*12)});
+gl.uniformMatrix4fv(loc.M,false,M);gl.drawArrays(gl.TRIANGLES,0,m.n)}
+
+/* ---------- 트랙: Catmull-Rom 스플라인 ---------- */
+const CP=[[0,0],[0,120],[20,180],[80,200],[120,170],[100,120],[60,90],[80,50],[140,60],[180,120],[200,190],[250,200],[280,150],[260,90],[290,40],[260,-20],[190,-10],[150,-50],[180,-100],[140,-140],[80,-110],[60,-60],[20,-80],[0,-50]].map(p=>[p[0]*1.25,p[1]*1.25]);
+const N=960,HW=8,S=[];
+const cr=(a,b,c,d,t)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);
+for(let i=0;i<N;i++){const u=i/N*CP.length,k=u|0,t=u-k,g=j=>CP[(k+j+CP.length)%CP.length];
+S.push({x:cr(g(-1)[0],g(0)[0],g(1)[0],g(2)[0],t),z:cr(g(-1)[1],g(0)[1],g(1)[1],g(2)[1],t)})}
+S.forEach((s,i)=>{const a=S[(i+1)%N],b=S[(i+N-1)%N],l=Math.hypot(a.x-b.x,a.z-b.z);s.tx=(a.x-b.x)/l;s.tz=(a.z-b.z)/l;s.a=Math.atan2(s.tx,s.tz)});
+const at=(s,off,y)=>[s.x-s.tz*off,y,s.z+s.tx*off];
+
+const world=[];
+quad(world,[-250,-.2,-350],[-250,-.2,450],[600,-.2,450],[600,-.2,-350],[.36,.7,.32]);
+for(let i=0;i<N;i++){const a=S[i],b=S[(i+1)%N],stripe=(i>>2)%2;
+ const strip=(o1,o2,y,col)=>quad(world,at(a,o1,y),at(b,o1,y),at(b,o2,y),at(a,o2,y),col);
+ strip(-HW,HW,0,(i>>4)%2?[.27,.29,.34]:[.31,.33,.38]);
+ for(const side of [-1,1]){
+  strip(side*(HW-1),side*HW,.03,stripe?[.9,.15,.15]:[1,1,1]);
+  quad(world,at(a,side*(HW+.3),0),at(b,side*(HW+.3),0),at(b,side*(HW+.3),1.1),at(a,side*(HW+.3),1.1),stripe?[.1,.35,.8]:[.95,.95,1]);
+ }}
+for(let r=0;r<2;r++)for(let k=0;k<16;k++){const o=-8+k,a=S[r*2],b=S[r*2+2];
+ quad(world,at(a,o,.05),at(b,o,.05),at(b,o+1,.05),at(a,o+1,.05),(r+k)%2?[0,0,0]:[1,1,1])}
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+for(let i=0,made=0;i<1500&&made<130;i++){const x=rnd()*480-70,z=rnd()*480-200;
+ if(S.some(s=>(s.x-x)**2+(s.z-z)**2<220))continue;made++;
+ box(world,x,1.5,z,1,3,1,[.5,.32,.18]);box(world,x,4.5,z,4,3.5,4,[.12,.5,.22]);box(world,x,7,z,2.2,2,2.2,[.18,.6,.27])}
+const worldMesh=mesh(world);
+
+function kartMesh(col){const v=[];box(v,0,.7,0,2,.6,3,col);box(v,0,.7,1.8,1.4,.35,.8,col);
+box(v,0,1.3,-1.3,2.2,.2,.6,[.15,.15,.2]);box(v,0,1.35,-.3,1,.8,.8,col);
+box(v,0,2.15,-.2,1,.9,1,[1,.85,.7]);box(v,0,2.55,-.3,1.15,.45,1.15,col);
+for(const x of [-1.25,1.25])for(const z of [-1.1,1.2])box(v,x,.55,z,.55,1.1,1.1,[.08,.08,.1]);return mesh(v)}
+const flame=(()=>{const v=[];box(v,-.5,.8,-2,.4,.4,1.4,[1,.6,0]);box(v,.5,.8,-2,.4,.4,1.4,[1,.9,.2]);return mesh(v)})();
+
+/* ---------- 게임 상태 ---------- */
+const colors=[[.95,.2,.2],[.15,.5,1],[1,.75,.05],[.6,.25,.85]];
+const meshes=colors.map(kartMesh);
+const LAPS=3;
+let karts,time,count,running=false,done,camA,keys={};
+function reset(){
+ karts=colors.map((c,i)=>{const idx=N-10-i*7,s=S[idx],off=(i%2?3.5:-3.5),p=at(s,off,0);
+  return{x:p[0],z:p[2],a:s.a,vx:0,vz:0,idx,prog:idx-N,gauge:0,stock:0,boost:0,drift:false,finish:0}});
+ time=0;count=3.5;done=false;camA=karts[0].a;
+}
+function track(k){ // 가장 가까운 트랙 지점 (이전 위치 주변만 검색)
+ let best=k.idx,bd=1e9;
+ for(let j=-20;j<=20;j++){const i=(k.idx+j+N)%N,d=(S[i].x-k.x)**2+(S[i].z-k.z)**2;if(d<bd){bd=d;best=i}}
+ let delta=best-k.idx;if(delta>N/2)delta-=N;if(delta<-N/2)delta+=N;
+ k.prog+=delta;k.idx=best;
+ const s=S[best],off=(k.x-s.x)*-s.tz+(k.z-s.z)*s.tx,lim=HW-1.2;
+ if(Math.abs(off)>lim){ // 벽 충돌: 법선 방향 밀어내기 + 속도 반사
+  const side=Math.sign(off),nx=-s.tz*side,nz=s.tx*side,push=Math.abs(off)-lim;
+  k.x-=nx*push;k.z-=nz*push;
+  const vn=k.vx*nx+k.vz*nz;
+  if(vn>0){k.vx-=1.3*vn*nx;k.vz-=1.3*vn*nz;const loss=1-Math.min(.4,vn/60);k.vx*=loss;k.vz*=loss}
+  const diff=Math.atan2(Math.sin(s.a-k.a),Math.cos(s.a-k.a));
+  if(Math.abs(diff)<2)k.a+=diff*.08;
+ }
+}
+function physics(k,steer,drift,brake,max,dt){
+ let fx=Math.sin(k.a),fz=Math.cos(k.a);
+ const speed=k.vx*fx+k.vz*fz;
+ k.drift=drift&&steer!==0&&speed>15;
+ k.a-=steer*(k.drift?2.7:1.85)*Math.min(1,Math.abs(speed)/10)*(speed<0?-1:1)*dt;
+ fx=Math.sin(k.a);fz=Math.cos(k.a);
+ const rx=-fz,rz=fx;
+ let vf=k.vx*fx+k.vz*fz,vr=k.vx*rx+k.vz*rz;
+ const lost=vr*(1-Math.exp(-(k.drift?2.2:8)*dt));
+ vr-=lost;vf+=Math.abs(lost)*.6;
+ if(brake)vf=Math.max(-10,vf-45*dt);
+ else if(k.boost>0){max*=1.42;vf+=(max-vf)*Math.min(1,3*dt)}
+ else vf+=(max-vf)*Math.min(1,.9*dt);
+ k.boost=Math.max(0,k.boost-dt);
+ if(k.drift){k.gauge+=Math.abs(vr)*dt*2.2;if(k.gauge>=100){k.gauge=k.stock<2?0:100;k.stock=Math.min(2,k.stock+1)}}
+ k.vx=fx*vf+rx*vr;k.vz=fz*vf+rz*vr;
+ k.x+=k.vx*dt;k.z+=k.vz*dt;
+ track(k);
+}
+function update(dt){
+ if(count>-1){count-=dt}
+ if(count>0)return;
+ time+=dt;
+ karts.forEach((k,i)=>{
+  let steer,drift=false,brake=false,max=44;
+  if(i===0&&!k.finish){
+   steer=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+   drift=keys.ShiftLeft||keys.ShiftRight;brake=keys.ArrowDown||keys.KeyS;
+   if(keys.Space&&k.stock&&k.boost<=0){k.stock--;k.boost=2}
+  }else{ // AI: 앞쪽 지점을 조준, 곡률에 따라 감속
+   const t=at(S[(k.idx+14)%N],(i-2)*2,0);
+   const d=Math.atan2(t[0]-k.x,t[2]-k.z)-k.a,e=Math.atan2(Math.sin(d),Math.cos(d));
+   steer=Math.max(-1,Math.min(1,-e*4));
+   const c=S[(k.idx+35)%N].a-S[k.idx].a,curve=Math.abs(Math.atan2(Math.sin(c),Math.cos(c)));
+   max=(37+i*1.3)-Math.min(16,curve*11);
+  }
+  physics(k,steer,drift,brake,max,dt);
+  if(!k.finish&&k.prog>=N*LAPS){k.finish=time;if(i===0)done=true}
+ });
+ for(let i=0;i<karts.length;i++)for(let j=i+1;j<karts.length;j++){ // 원 충돌
+  const a=karts[i],b=karts[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+  if(d<2.8&&d>.01){const p=(2.8-d)/2,nx=dx/d,nz=dz/d;a.x-=nx*p;a.z-=nz*p;b.x+=nx*p;b.z+=nz*p}
+ }
+}
+const rank=()=>1+karts.slice(1).filter(k=>{const m=karts[0];return m.finish?k.finish&&k.finish<m.finish:k.finish||k.prog>m.prog}).length;
+const map=$("map").getContext("2d");
+const mp=(x,z)=>[290-(x+10)*.68,215-z*.62];
+function hud(){
+ const k=karts[0],lap=Math.max(1,Math.min(LAPS,Math.floor(k.prog/N)+1));
+ $("info").innerHTML=`${rank()}위 / 4<br>${lap} / ${LAPS} 바퀴<br>${time.toFixed(2)}초`;
+ $("speed").textContent=Math.round(Math.hypot(k.vx,k.vz)*3.6)+" km/h";
+ $("fill").style.width=k.gauge+"%";
+ $("stock").textContent="부스터 "+k.stock+"개";
+ let m="";
+ if(done)m=`${rank()}위 완주!<div style="font-size:24px">기록 ${k.finish.toFixed(2)}초 · R 키나 여기를 눌러 다시 시작</div>`;
+ else if(count>0)m=Math.min(3,Math.ceil(count));else if(count>-1)m="출발!";
+ else if(Math.sin(k.a)*S[k.idx].tx+Math.cos(k.a)*S[k.idx].tz<-.4)m="역주행!";
+ $("msg").innerHTML=m;$("msg").style.pointerEvents=done?"auto":"none";
+ map.clearRect(0,0,320,320);map.beginPath();S.forEach(s=>map.lineTo(...mp(s.x,s.z)));map.closePath();
+ map.strokeStyle="#fff";map.lineWidth=7;map.stroke();
+ karts.forEach((q,i)=>{map.beginPath();map.arc(...mp(q.x,q.z),i?7:10,0,7);map.fillStyle=`rgb(${colors[i].map(v=>v*255|0)})`;map.fill()});
+}
+function render(dt){
+ const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio||1,2);
+ if(cv.width!==(w*r|0)||cv.height!==(h*r|0)){cv.width=w*r;cv.height=h*r;gl.viewport(0,0,cv.width,cv.height)}
+ gl.enable(gl.DEPTH_TEST);gl.clearColor(.47,.78,.95,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const k=karts[0],d=Math.atan2(Math.sin(k.a-camA),Math.cos(k.a-camA));
+ camA+=d*(1-Math.exp(-6*dt)); // 추적 카메라 보간
+ const fx=Math.sin(camA),fz=Math.cos(camA);
+ const view=lookAt([k.x-fx*11,6,k.z-fz*11],[k.x+fx*7,1,k.z+fz*7]);
+ gl.uniformMatrix4fv(loc.VP,false,mul(perspective(k.boost>0?1.35:1.1,w/h,.5,900),view));
+ draw(worldMesh,I);
+ karts.forEach((q,i)=>{const M=model(q.x,0,q.z,q.a-(q.drift?((keys.ArrowRight||keys.KeyD)?.35:-.35):0));
+  draw(meshes[i],M);if(q.boost>0)draw(flame,M)});
+}
+let last=0;
+function loop(t){
+ const dt=Math.min(.033,(t-last)/1000||0);last=t;
+ if(running)update(dt);
+ render(dt);hud();requestAnimationFrame(loop);
+}
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyR")reset();if(/Arrow|Space/.test(e.code))e.preventDefault()});
+addEventListener("keyup",e=>keys[e.code]=false);
+addEventListener("blur",()=>keys={});
+document.querySelectorAll(".pad button").forEach(b=>{
+ const set=v=>e=>{e.preventDefault();keys[b.dataset.k]=v};
+ b.onpointerdown=set(true);b.onpointerup=b.onpointercancel=b.onpointerleave=set(false)});
+$("msg").onclick=()=>{if(done)reset()};
+$("go").onclick=()=>{$("menu").style.display="none";$("go").blur();reset();running=true};
+if(gl){reset();requestAnimationFrame(loop)}
+</script>
+</body>
+</html>
